@@ -15,15 +15,11 @@ import {
   Alert,
 } from "react-native";
 import axios from "axios";
-
+import { ImageBackground} from "react-native";
 import { checkExsistingUser, requestEmailOtp , verifyEmailOtp} from "../api/authApi"
 import { saveAuthSession } from "../utils/authStorage";
 import { useAuth } from "../context/AuthContext";
-
-const API_BASE_URL =
-  Platform.OS === "android"
-    ? "http://10.0.2.2:5000/api/ecommerce"
-    : "http://localhost:5000/api/ecommerce";
+import AddressModal from "./AddressModal";
 
 const LoginScreen = ({ onVerify, navigation }) => {
   const { login } = useAuth();
@@ -126,6 +122,100 @@ const LoginScreen = ({ onVerify, navigation }) => {
   //   }
   // };
 
+// const checkExistingUser = async () => {
+//   const normalizedEmail = email.trim().toLowerCase();
+
+//   if (!normalizedEmail) {
+//     Alert.alert("Email required", "Please enter your email address.");
+//     return;
+//   }
+
+//   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+//   if (!emailRegex.test(normalizedEmail)) {
+//     Alert.alert("Invalid email", "Please enter a valid email address.");
+//     return;
+//   }
+
+//   try {
+//     setLoading(true);
+//     setEmail(normalizedEmail);
+
+//     // STEP 1: Check whether the user exists
+//     try {
+//       await checkExsistingUser(normalizedEmail);
+
+//       // API returned success (200): New user
+//       setUserExists(false);
+//       setOtp("");
+//       setAddressModalVisible(true);
+
+//     } catch (error) {
+
+//       // STEP 2: HTTP 409 means user already exists
+//       if (error.response?.status === 409) {
+//         setUserExists(true);
+
+//         // STEP 3: Send login OTP to existing user
+//         if(activeTab == "OTP"){
+//             try {
+//               const otpResponse = await requestEmailOtp(normalizedEmail);
+    
+//               console.log(
+//                 "Login OTP successfully sent:",
+//                 otpResponse.data
+//               );
+    
+//               setOtp("");
+    
+//               Alert.alert(
+//                 "OTP Sent",
+//                 "A verification code has been sent to your email."
+//               );
+    
+//             }
+//              catch (otpError) {
+//               console.log(
+//                 "OTP sending failed:",
+//                 otpError.response?.data || otpError.message
+//               );
+//               }
+
+//           setUserExists(null);
+
+//           Alert.alert(
+//             "OTP Sending Failed",
+//             otpError.response?.data?.message ||
+//               "Unable to send OTP. Please try again."
+//           );
+//         }else{
+//            setUserExists(true);
+//            // Email and password POST API Call
+//         }
+
+//       } else {
+//         // STEP 4: Any error other than 409 is a real API error
+//         throw error;
+//       }
+//     }
+
+//   } catch (error) {
+//     console.log(
+//       "Check existing user error:",
+//       error.response?.data || error.message
+//     );
+
+//     Alert.alert(
+//       "Unable to continue",
+//       error.response?.data?.message ||
+//         "Something went wrong. Please try again."
+//     );
+
+//   } finally {
+//     setLoading(false);
+//   }
+// };
+
 const checkExistingUser = async () => {
   const normalizedEmail = email.trim().toLowerCase();
 
@@ -145,55 +235,85 @@ const checkExistingUser = async () => {
     setLoading(true);
     setEmail(normalizedEmail);
 
-    // STEP 1: Check whether the user exists
+    // STEP 1: Check whether user exists
     try {
       await checkExsistingUser(normalizedEmail);
 
-      // API returned success (200): New user
+      // 200 = New user
       setUserExists(false);
       setOtp("");
       setAddressModalVisible(true);
+      return;
 
     } catch (error) {
 
-      // STEP 2: HTTP 409 means user already exists
-      if (error.response?.status === 409) {
-        setUserExists(true);
-
-        // STEP 3: Send login OTP to existing user
-        try {
-          const otpResponse = await requestEmailOtp(normalizedEmail);
-
-          console.log(
-            "Login OTP successfully sent:",
-            otpResponse.data
-          );
-
-          setOtp("");
-
-          Alert.alert(
-            "OTP Sent",
-            "A verification code has been sent to your email."
-          );
-
-        } catch (otpError) {
-          console.log(
-            "OTP sending failed:",
-            otpError.response?.data || otpError.message
-          );
-
-          setUserExists(null);
-
-          Alert.alert(
-            "OTP Sending Failed",
-            otpError.response?.data?.message ||
-              "Unable to send OTP. Please try again."
-          );
-        }
-
-      } else {
-        // STEP 4: Any error other than 409 is a real API error
+      // Only 409 means existing user
+      if (error.response?.status !== 409) {
         throw error;
+      }
+
+      setUserExists(true);
+    }
+
+    // STEP 2: Existing user - OTP login
+    if (activeTab === "OTP") {
+      try {
+        const otpResponse = await requestEmailOtp(normalizedEmail);
+
+        console.log("OTP response:", otpResponse.data);
+
+        setOtp("");
+
+        Alert.alert(
+          "OTP Sent Successfully",
+          "A verification code has been sent to your registered email address."
+        );
+
+      } catch (otpError) {
+        console.log(
+          "OTP sending failed:",
+          otpError.response?.data || otpError.message
+        );
+
+        Alert.alert(
+          "OTP Sending Failed",
+          otpError.response?.data?.message ||
+            "Unable to send OTP. Please try again."
+        );
+      }
+
+      return;
+    }
+
+    // STEP 3: Existing user - Email and Password login
+    if (activeTab === "PASSWORD") {
+      try {
+        // Dummy login POST API
+        const loginResponse = await loginWithPassword(
+          normalizedEmail,
+          password
+        );
+
+        console.log("Password login response:", loginResponse.data);
+
+        Alert.alert(
+          "Login Successful",
+          "You have successfully signed in."
+        );
+
+        // TODO: Save tokens and update AuthContext here.
+
+      } catch (loginError) {
+        console.log(
+          "Password login failed:",
+          loginError.response?.data || loginError.message
+        );
+
+        Alert.alert(
+          "Login Failed",
+          loginError.response?.data?.message ||
+            "Invalid email or password. Please try again."
+        );
       }
     }
 
@@ -215,58 +335,58 @@ const checkExistingUser = async () => {
 };
 
   // STEP 2: Submit new user's address information
-  const submitAddress = async () => {
-    const { full_name, address1, city, pincode, state } = address;
+  // const submitAddress = async () => {
+  //   const { full_name, address1, city, pincode, state } = address;
 
-    if (
-      !full_name.trim() ||
-      !address1.trim() ||
-      !city.trim() ||
-      !pincode.trim() ||
-      !state.trim()
-    ) {
-      Alert.alert("Missing information", "Please complete all address fields.");
-      return;
-    }
+  //   if (
+  //     !full_name.trim() ||
+  //     !address1.trim() ||
+  //     !city.trim() ||
+  //     !pincode.trim() ||
+  //     !state.trim()
+  //   ) {
+  //     Alert.alert("Missing information", "Please complete all address fields.");
+  //     return;
+  //   }
 
-    if (!/^\d{6}$/.test(pincode.trim())) {
-      Alert.alert("Invalid pincode", "Enter a valid 6-digit Indian pincode.");
-      return;
-    }
+  //   if (!/^\d{6}$/.test(pincode.trim())) {
+  //     Alert.alert("Invalid pincode", "Enter a valid 6-digit Indian pincode.");
+  //     return;
+  //   }
 
-    try {
-      setAddressLoading(true);
+  //   try {
+  //     setAddressLoading(true);
 
-      const registrationData = {
-        email,
-        full_name: full_name.trim(),
-        address1: address1.trim(),
-        city: city.trim(),
-        pincode: pincode.trim(),
-        state: state.trim(),
-      };
+  //     const registrationData = {
+  //       email,
+  //       full_name: full_name.trim(),
+  //       address1: address1.trim(),
+  //       city: city.trim(),
+  //       pincode: pincode.trim(),
+  //       state: state.trim(),
+  //     };
 
-      // Pass data to the parent registration flow.
-      // Connect this callback to your actual registration API.
-      if (onAddressSubmit) {
-        await onAddressSubmit(registrationData);
-      }
+  //     // Pass data to the parent registration flow.
+  //     // Connect this callback to your actual registration API.
+  //     if (onAddressSubmit) {
+  //       await onAddressSubmit(registrationData);
+  //     }
 
-      setAddressModalVisible(false);
+  //     setAddressModalVisible(false);
 
-      Alert.alert(
-        "Details saved",
-        "Your address information is ready for registration."
-      );
-    } catch (error) {
-      Alert.alert(
-        "Registration failed",
-        error.message || "Unable to submit your details."
-      );
-    } finally {
-      setAddressLoading(false);
-    }
-  };
+  //     Alert.alert(
+  //       "Details saved",
+  //       "Your address information is ready for registration."
+  //     );
+  //   } catch (error) {
+  //     Alert.alert(
+  //       "Registration failed",
+  //       error.message || "Unable to submit your details."
+  //     );
+  //   } finally {
+  //     setAddressLoading(false);
+  //   }
+  // };
 
   // STEP 3: Verify existing user's OTP
   // const verifyOtp = async () => {
@@ -391,34 +511,38 @@ const verifyOtp = async () => {
         >
           {/* BRAND */}
           <View style={styles.brandRow}>
-            <Text style={styles.brand}>✦ ATELIER NOIR EDITION</Text>
-
-            <View style={styles.encryptionBadge}>
-              <Text style={styles.encryptionText}>
-                ◉ 256-BIT ENCRYPTED
-              </Text>
-            </View>
+            <Text style={styles.brand}>✦ ELVERO</Text>
           </View>
 
           {/* HEADING */}
-          <Text style={styles.heading}>Sign In & Verify</Text>
+          <Text style={styles.heading}>Sign In & SignUp</Text>
 
-          <Text style={styles.subtitle}>
+          {/* <Text style={styles.subtitle}>
             Access your curated wardrobe, private trunk shows, and bespoke orders.
-          </Text>
+          </Text> */}
 
           {/* PROMOTIONAL BANNER */}
-          <View style={styles.promoBanner}>
-            <View style={styles.promoContent}>
-              <Text style={styles.promoLabel}>MEMBER BENEFIT</Text>
-              <Text style={styles.promoTitle}>
-                Complimentary atelier tailoring on all seasonal pieces
-              </Text>
-            </View>
+         <View>
+          <ImageBackground
+              source={require("../../assets/tshirt.png")}
+              style={styles.promoBanner}
+              imageStyle={styles.promoImage}
+              resizeMode="cover"
+            >
+              <View style={styles.promoOverlay}>
+                <View style={styles.promoContent}>
+                  <Text style={styles.promoLabel}>MEMBER BENEFIT</Text>
 
-            <View style={styles.diamondCircle}>
-              <Text style={{ fontSize: 22 }}>◇</Text>
-            </View>
+                  <Text style={styles.promoTitle}>
+                    Complimentary atelier tailoring on all seasonal pieces
+                  </Text>
+
+                  <Text style={styles.promoSubtitle}>
+                    A refined experience, exclusively for our members.
+                  </Text>
+                </View>
+              </View>
+            </ImageBackground>
           </View>
 
           {/* AUTHENTICATION TABS */}
@@ -492,9 +616,11 @@ const verifyOtp = async () => {
               )}
             </TouchableOpacity>
           </View>
-
+              
           <Text style={styles.helperText}>
-            A verification code will be sent to your email inbox.
+            {activeTab && activeTab == "OTP" ?
+              "A verification code will be sent to your email inbox." : "Login with Email and Password"
+              }
           </Text>
 
           {/* EXISTING USER OTP SECTION */}
@@ -536,22 +662,6 @@ const verifyOtp = async () => {
             </View>
           )}
 
-          {/* SECURITY */}
-          <View style={styles.securityBox}>
-            <Text style={styles.securityIcon}>▣</Text>
-
-            <View style={{ flex: 1 }}>
-              <Text style={styles.securityTitle}>
-                Secure Bank-Grade Authentication
-              </Text>
-              <Text style={styles.securitySubtitle}>
-                Hardware-backed key store & biometrics ready
-              </Text>
-            </View>
-
-            <Text style={styles.securityShield}>♢</Text>
-          </View>
-
           <View style={styles.dividerRow}>
             <View style={styles.dividerLine} />
             <Text style={styles.dividerText}>OR CONTINUE VIA</Text>
@@ -586,93 +696,23 @@ const verifyOtp = async () => {
       </KeyboardAvoidingView>
 
       {/* NEW USER ADDRESS MODAL */}
-      <Modal
-        visible={addressModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddressModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            style={styles.modalKeyboard}
-          >
-            <View style={styles.modalContainer}>
-              <View style={styles.modalHandle} />
-
-              <View style={styles.modalHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.modalEyebrow}>
-                    WELCOME TO ATELIER
-                  </Text>
-                  <Text style={styles.modalTitle}>
-                    Complete Your Profile
-                  </Text>
-                  <Text style={styles.modalSubtitle}>
-                    We need a few details to create your account.
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={() => setAddressModalVisible(false)}
-                  style={styles.closeButton}
-                >
-                  <Text style={styles.closeText}>✕</Text>
-                </TouchableOpacity>
-              </View>
-
-              <Text style={styles.modalEmail}>{email}</Text>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-              >
-                {renderInput(
-                  "FULL NAME",
-                  "full_name",
-                  "Enter your full name"
-                )}
-
-                {renderInput(
-                  "ADDRESS",
-                  "address1",
-                  "House no., street, area"
-                )}
-
-                {renderInput("CITY", "city", "Enter your city")}
-
-                {renderInput(
-                  "PINCODE",
-                  "pincode",
-                  "6-digit pincode",
-                  "number-pad"
-                )}
-
-                {renderInput("STATE", "state", "Enter your state")}
-
-                <TouchableOpacity
-                  style={styles.submitAddressButton}
-                  onPress={submitAddress}
-                  disabled={addressLoading}
-                >
-                  {addressLoading ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.submitAddressText}>
-                      Continue & Create Account →
-                    </Text>
-                  )}
-                </TouchableOpacity>
-
-                <Text style={styles.modalFooter}>
-                  Your information is securely stored and used for account
-                  registration and delivery.
-                </Text>
-              </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+          {/* <AddressModal
+            email={email}
+            address={address}
+            submitAddress={submitAddress}
+            addressModalVisible={addressModalVisible}
+            setAddressModalVisible={setAddressModalVisible}
+            addressLoading={addressLoading}
+            setAddressLoading={setAddressLoading}
+          /> */}
+          <AddressModal
+            email={email}
+            address={address}
+            addressModalVisible={addressModalVisible}
+            addressLoading={addressLoading}
+            setAddressModalVisible={setAddressModalVisible}
+            setAddressLoading={setAddressLoading}
+          />
     </SafeAreaView>
   );
 };
@@ -691,7 +731,7 @@ const styles = StyleSheet.create({
   },
   brandRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
     alignItems: "center",
     marginBottom: 23,
   },
@@ -725,33 +765,42 @@ const styles = StyleSheet.create({
     marginTop: 3,
     marginBottom: 18,
   },
-  promoBanner: {
-    height: 125,
-    borderRadius: 24,
-    backgroundColor: "#D5D5D5",
-    padding: 17,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 20,
-    overflow: "hidden",
-  },
-  promoContent: {
-    width: "75%",
-  },
-  promoLabel: {
-    color: "#A43C20",
-    fontWeight: "800",
-    fontSize: 9,
-    letterSpacing: 0.8,
-    marginBottom: 7,
-  },
-  promoTitle: {
-    color: "#222",
-    fontSize: 16,
-    fontWeight: "600",
-    lineHeight: 20,
-  },
+promoBanner: {
+  height: 125,
+  borderRadius: 24,
+  marginBottom: 20,
+  overflow: "hidden",
+},
+
+promoImage: {
+  borderRadius: 24,
+},
+
+promoOverlay: {
+  flex: 1,
+  padding: 17,
+  justifyContent: "center",
+  backgroundColor: "rgba(0,0,0,0.40)",
+},
+
+promoContent: {
+  maxWidth: "80%",
+},
+
+promoLabel: {
+  color: "#E8D6B5",
+  fontSize: 10,
+  fontWeight: "800",
+  letterSpacing: 2,
+  marginBottom: 8,
+},
+
+promoTitle: {
+  color: "#FFFFFF",
+  fontSize: 16,
+  fontWeight: "700",
+  lineHeight: 22,
+},
   diamondCircle: {
     width: 42,
     height: 42,

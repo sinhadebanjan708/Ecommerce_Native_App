@@ -17,3 +17,9 @@ export async function verifyEmailOtp(email, otp) {
   const { data } = await http.post("/auth/login/verify-otp", { email, otp });
   return data;
 }
+
+export async function logoutUser(refreshToken) {
+  // Change this path and request property names to match your backend DTO.
+  const { data } = await http.post("/auth/logout", { refreshToken });
+  return data;
+}

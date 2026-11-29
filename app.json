@@ -7,8 +7,19 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#F7F8FA"
+        }
+      ],
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-splash-screen",
+      "expo-font"
     ],
     "android": {
       "package": "com.elvero.mobile"

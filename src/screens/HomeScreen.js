@@ -2,19 +2,29 @@ import React,{useState,useEffect} from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { getAuthSession } from "../utils/authStorage";
+import { logoutUser } from "../api/authApi";
 
 export default function HomeScreen() {
   const { user, logout } = useAuth();
   const [session, setSession] = useState(null);
 
   useEffect(() => {
+     
     const loadSession = async () => {
       const savedSession = await getAuthSession();
+
+      console.log("Access Token:", savedSession.accessToken);
+      console.log("Refresh Token:", savedSession.refreshToken);
+      console.log("User:", savedSession.user);
+      console.log("Address:", savedSession.address);
+      console.log("Permissions:", savedSession.permissions);
       setSession(savedSession);
     };
 
     loadSession();
   }, []);
+
+  
 
     if (!session) {
     return <Text>Loading your account...</Text>;
@@ -33,15 +43,39 @@ export default function HomeScreen() {
       <Text>Email: {session.user?.email}</Text>
       <Text>Permissions: {session.permissions.join(", ")}</Text>
     </View>
-        <View style={styles.panel}>
+        < View style={styles.panel}>
           <Text style={styles.panelTitle}>Next steps</Text>
           <Text style={styles.item}>• Connect products and categories API</Text>
           <Text style={styles.item}>• Add cart and wishlist screens</Text>
           <Text style={styles.item}>• Add Razorpay checkout and location</Text>
         </View>
-        <Pressable onPress={logout} style={styles.button}>
-          <Text style={styles.buttonText}>Sign out</Text>
-        </Pressable>
+       <Pressable
+  onPress={async () => {
+    try {
+      console.log("Starting logout...");
+
+      try {
+        await logoutUser(session.refreshToken);
+        console.log("Backend logout successful");
+      } catch (apiError) {
+        console.log(
+          "Backend logout failed:",
+          apiError.response?.data || apiError.message
+        );
+      }
+
+      console.log("Calling AuthContext logout...");
+      await logout();
+
+      console.log("Local logout completed");
+    } catch (error) {
+      console.log("Logout error:", error.message);
+    }
+  }}
+  style={styles.button}
+>
+  <Text style={styles.buttonText}>Sign out</Text>
+</Pressable>
       </View>
     </SafeAreaView>
   );

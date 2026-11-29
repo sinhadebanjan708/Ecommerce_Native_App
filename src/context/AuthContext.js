@@ -127,12 +127,19 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Logout
-  const logout = async () => {
+const logout = async () => {
+  try {
     await clearAuthSession();
 
     setSession(null);
     setIsAuthenticated(false);
-  };
+
+    console.log("AuthContext: User logged out successfully");
+  } catch (error) {
+    console.log("AuthContext logout error:", error);
+    throw error;
+  }
+};
 
   return (
     <AuthContext.Provider
