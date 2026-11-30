@@ -15,6 +15,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { getAuthSession } from "../utils/authStorage";
 import AppLoader from "../skeletionLoader/AppLoader";
+import { useNavigation } from "@react-navigation/native";
+// import SavedAddresses from "../components/SavedAddresses";
+
+
+
 
 const COLORS = {
   background: "#F7F7F9",
@@ -33,6 +38,24 @@ const Section = ({ title, children }) => (
     <View style={styles.sectionCard}>{children}</View>
   </View>
 );
+
+// const MenuRow = ({
+//   icon,
+//   title,
+//   subtitle,
+//   last,
+//   onPress,
+// }) => {
+//   return (
+//     <TouchableOpacity
+//       style={styles.menuRow}
+//       onPress={onPress}
+//       activeOpacity={0.7}
+//     >
+//       {/* Keep your existing MenuRow content here */}
+//     </TouchableOpacity>
+//   );
+// };
 
 const MenuRow = ({
   icon,
@@ -81,16 +104,28 @@ const StatCard = ({ number, label, suffix, subtitle }) => (
 );
 
 export default function AccountScreen() {
+      const navigation = useNavigation();
+    const savedAddresses = [
+  {
+    address_id: 1,
+    full_name: "John Doe",
+    address1: "123 Park Street",
+    city: "Kolkata",
+    pincode: "700016",
+    state: "West Bengal",
+  },
+  {
+    address_id: 2,
+    full_name: "John Doe",
+    address1: "45 Salt Lake Sector V",
+    city: "Kolkata",
+    pincode: "700091",
+    state: "West Bengal",
+  },
+];
   const { user, logout } = useAuth();
   const [session, setSession] = useState(null);
     const [loading, setLoading] = useState(false);
-//   const user = {
-//     name: "Elena Rostova",
-//     email: "elena.rostova@studioatelier.com",
-//     memberSince: "OCT 2023",
-//     membership: "ATELIER NOIR #8492",
-//     tier: "TIER ELITE",
-//   };
   
     useEffect(() => {
        
@@ -161,6 +196,54 @@ export default function AccountScreen() {
     );
   };
 
+  const handleSelectAddress = async (addressId) => {
+  await http.patch(
+    "/customer/checkout/address",
+    {
+      address_id: addressId,
+    }
+  );
+
+  setSelectedAddressId(addressId);
+};
+
+const handleAddAddress = async (payload) => {
+  const response = await http.post(
+    "/customer/addresses",
+    payload
+  );
+
+  setSavedAddresses((previous) => [
+    ...previous,
+    response.data,
+  ]);
+};
+
+const handleUpdateAddress = async (id, payload) => {
+  const response = await http.put(
+    `/customer/addresses/${id}`,
+    payload
+  );
+
+  setSavedAddresses((previous) =>
+    previous.map((address) =>
+      String(getAddressId(address)) === String(id)
+        ? response.data
+        : address
+    )
+  );
+};
+
+const handleDeleteAddress = async (id) => {
+  await http.delete(`/customer/addresses/${id}`);
+
+  setSavedAddresses((previous) =>
+    previous.filter(
+      (address) => String(getAddressId(address)) !== String(id)
+    )
+  );
+};
+
   return (
     <View style={styles.container}>
         <AppLoader
@@ -168,6 +251,15 @@ export default function AccountScreen() {
             message="Loading products"
             fullScreen
             />
+
+    {/* <SavedAddresses
+    addresses={savedAddresses}
+    selectedAddressId={selectedAddressId}
+    onSelect={handleSelectAddress}
+    onAdd={handleAddAddress}
+    onUpdate={handleUpdateAddress}
+    onDelete={handleDeleteAddress}
+    /> */}
     <StatusBar
       backgroundColor={COLORS.background}
       barStyle="dark-content"
@@ -329,8 +421,9 @@ export default function AccountScreen() {
         <Section title="ORDERS & BESPOKE">
           <MenuRow
             icon="receipt-outline"
-            title="Purchases & Invoices"
-            subtitle="Archived digital receipts & tax forms"
+            title="My Address"
+            subtitle="Change or update your address"
+             onPress={() => navigation.navigate("SavedAddresses")}
           />
 
           <MenuRow
