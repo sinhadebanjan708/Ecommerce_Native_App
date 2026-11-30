@@ -429,35 +429,7 @@ export default function CategoriesScreen({ navigation }) {
             </Text>
           </Pressable>
         </View>
-
       </ScrollView>
-      <Pressable
-        onPress={async () => {
-          try {
-            console.log("Starting logout...");
-      
-            try {
-              await logoutUser(session.refreshToken);
-              console.log("Backend logout successful");
-            } catch (apiError) {
-              console.log(
-                "Backend logout failed:",
-                apiError.response?.data || apiError.message
-              );
-            }
-      
-            console.log("Calling AuthContext logout...");
-            await logout();
-      
-            console.log("Local logout completed");
-          } catch (error) {
-            console.log("Logout error:", error.message);
-          }
-        }}
-        style={styles.button}
-      >
-        <Text style={styles.buttonText}>Sign out</Text>
-      </Pressable>
     </SafeAreaView>
   );
 }

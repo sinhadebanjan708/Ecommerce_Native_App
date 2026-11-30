@@ -434,7 +434,7 @@ const verifyOtp = async () => {
       result.user ?? result.userDetails ?? result.customer ?? {};
 
     const address =
-      result.address ?? user.address ?? {};
+      result.addresses ?? user.addresses ?? {};
 
     const permissions =
       result.permissions ?? user.permissions ?? [];
@@ -498,52 +498,77 @@ const verifyOtp = async () => {
     </View>
   );
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+
+return (
+  <SafeAreaView style={styles.safeArea}>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.container}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+        {/* BRAND HEADER */}
+        <View style={styles.brandRow}>
+          <View>
+            <Text style={styles.brand}>ELVERO.</Text>
+            <Text style={styles.brandCaption}>THE ART OF EVERYDAY STYLE</Text>
+          </View>
+
+          <View style={styles.brandMark}>
+            <Text style={styles.brandMarkText}>E</Text>
+          </View>
+        </View>
+
+        {/* HERO BANNER */}
+        <ImageBackground
+          source={require("../../assets/tshirt.png")}
+          style={styles.hero}
+          imageStyle={styles.heroImage}
+          resizeMode="cover"
         >
-          {/* BRAND */}
-          <View style={styles.brandRow}>
-            <Text style={styles.brand}>✦ ELVERO</Text>
+          <View style={styles.heroOverlay}>
+            <View style={styles.heroTop}>
+              <Text style={styles.heroTag}>THE ELVERO EXPERIENCE</Text>
+              <View style={styles.heroTagLine} />
+            </View>
+
+            <View>
+              <Text style={styles.heroTitle}>
+                Style is a{"\n"}personal statement.
+              </Text>
+
+              <Text style={styles.heroSubtitle}>
+                Discover a wardrobe that speaks for you.
+              </Text>
+            </View>
+
+            <Text style={styles.heroFooter}>EST. FOR THE INDIVIDUAL</Text>
           </View>
+        </ImageBackground>
 
-          {/* HEADING */}
-          <Text style={styles.heading}>Sign In & SignUp</Text>
+        {/* WELCOME */}
+        <View style={styles.welcomeSection}>
+          <Text style={styles.eyebrow}>YOUR PERSONAL SPACE</Text>
 
-          {/* <Text style={styles.subtitle}>
-            Access your curated wardrobe, private trunk shows, and bespoke orders.
-          </Text> */}
+          <Text style={styles.heading}>
+            Welcome{"\n"}back.
+          </Text>
 
-          {/* PROMOTIONAL BANNER */}
-         <View>
-          <ImageBackground
-              source={require("../../assets/tshirt.png")}
-              style={styles.promoBanner}
-              imageStyle={styles.promoImage}
-              resizeMode="cover"
-            >
-              <View style={styles.promoOverlay}>
-                <View style={styles.promoContent}>
-                  <Text style={styles.promoLabel}>MEMBER BENEFIT</Text>
+          <Text style={styles.subtitle}>
+            Sign in to explore your collection and continue your journey.
+          </Text>
+        </View>
 
-                  <Text style={styles.promoTitle}>
-                    Complimentary atelier tailoring on all seasonal pieces
-                  </Text>
+        {/* AUTH CARD */}
+        <View style={styles.authCard}>
+          <Text style={styles.cardHeading}>Sign in to Elvero</Text>
 
-                  <Text style={styles.promoSubtitle}>
-                    A refined experience, exclusively for our members.
-                  </Text>
-                </View>
-              </View>
-            </ImageBackground>
-          </View>
+          <Text style={styles.cardSubtitle}>
+            Choose how you'd like to access your account.
+          </Text>
 
           {/* AUTHENTICATION TABS */}
           <View style={styles.tabs}>
@@ -560,7 +585,7 @@ const verifyOtp = async () => {
                   activeTab === "OTP" && styles.activeTabText,
                 ]}
               >
-                ▣ Email & One-Time Code
+                Email & OTP
               </Text>
             </TouchableOpacity>
 
@@ -577,15 +602,16 @@ const verifyOtp = async () => {
                   activeTab === "PASSWORD" && styles.activeTabText,
                 ]}
               >
-                ♙ Email & Password
+                Password
               </Text>
             </TouchableOpacity>
           </View>
 
           {/* EMAIL */}
           <View style={styles.emailHeader}>
-            <Text style={styles.sectionLabel}>ATELIER ACCOUNT EMAIL</Text>
-            <Text style={styles.priority}>Priority Delivery</Text>
+            <Text style={styles.sectionLabel}>EMAIL ADDRESS</Text>
+
+            <Text style={styles.priority}>MEMBER ACCESS</Text>
           </View>
 
           <View style={styles.emailInputContainer}>
@@ -603,38 +629,51 @@ const verifyOtp = async () => {
                 setUserExists(null);
               }}
             />
-
-            <TouchableOpacity
-              style={styles.sendButton}
-              onPress={checkExistingUser}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <Text style={styles.sendButtonText}>SEND</Text>
-              )}
-            </TouchableOpacity>
           </View>
-              
+
           <Text style={styles.helperText}>
-            {activeTab && activeTab == "OTP" ?
-              "A verification code will be sent to your email inbox." : "Login with Email and Password"
-              }
+            {activeTab === "OTP"
+              ? "We'll send a secure verification code to your inbox."
+              : "Enter your registered email to continue with password login."}
           </Text>
+
+          {/* SEND BUTTON */}
+          <TouchableOpacity
+            style={[
+              styles.sendButton,
+              loading && styles.disabledButton,
+            ]}
+            onPress={checkExistingUser}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <Text style={styles.sendButtonText}>
+                CONTINUE  →
+              </Text>
+            )}
+          </TouchableOpacity>
 
           {/* EXISTING USER OTP SECTION */}
           {userExists === true && activeTab === "OTP" && (
             <View style={styles.otpSection}>
               <View style={styles.otpHeader}>
-                <Text style={styles.otpTitle}>Enter Passcode</Text>
-                <Text style={styles.resendText}>Resend code</Text>
+                <View>
+                  <Text style={styles.otpTitle}>Verify your identity</Text>
+                  <Text style={styles.otpDescription}>
+                    Enter the 6-digit code sent to your email.
+                  </Text>
+                </View>
+
+                <Text style={styles.otpIcon}>✦</Text>
               </View>
 
               <TextInput
                 style={styles.otpInput}
-                placeholder="Enter your OTP"
-                placeholderTextColor="#999"
+                placeholder="• • • • • •"
+                placeholderTextColor="#B0B0B0"
                 keyboardType="number-pad"
                 maxLength={6}
                 value={otp}
@@ -644,10 +683,16 @@ const verifyOtp = async () => {
               <TouchableOpacity
                 style={styles.verifyButton}
                 onPress={verifyOtp}
+                disabled={loading}
+                activeOpacity={0.85}
               >
-                <Text style={styles.verifyButtonText}>
-                  Verify & Proceed  →
-                </Text>
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.verifyButtonText}>
+                    VERIFY & PROCEED  →
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
           )}
@@ -655,467 +700,476 @@ const verifyOtp = async () => {
           {/* PASSWORD SECTION */}
           {userExists === true && activeTab === "PASSWORD" && (
             <View style={styles.otpSection}>
-              <Text style={styles.otpTitle}>Enter Password</Text>
+              <Text style={styles.otpTitle}>Enter your password</Text>
+
               <Text style={styles.helperText}>
                 Connect your email/password login API here.
               </Text>
             </View>
           )}
+        </View>
 
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR CONTINUE VIA</Text>
-            <View style={styles.dividerLine} />
-          </View>
+        {/* ALTERNATIVE ACCESS */}
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>OR EXPLORE WITHOUT SIGNING IN</Text>
+          <View style={styles.dividerLine} />
+        </View>
 
-          {/* SOCIAL LOGIN PLACEHOLDERS */}
-          <View style={styles.socialRow}>
-            <TouchableOpacity style={styles.socialButton}>
-              <Text style={styles.socialText}>● Apple</Text>
-            </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.guestButton}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.guestText}>Continue as Guest</Text>
+          <Text style={styles.guestArrow}>→</Text>
+        </TouchableOpacity>
 
-            <TouchableOpacity style={styles.socialButton}>
-              <Text style={styles.socialText}>🌐 Google</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.socialButton}>
-              <Text style={styles.socialText}>◎ Passkey</Text>
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity style={styles.guestButton}>
-            <Text style={styles.guestText}>Continue as Guest ›</Text>
-          </TouchableOpacity>
+        {/* FOOTER */}
+        <View style={styles.footer}>
+          <Text style={styles.footerBrand}>ELVERO.</Text>
 
           <Text style={styles.terms}>
-            By accessing Atelier, you acknowledge our{" "}
-            <Text style={styles.underline}>Terms of Service</Text> and{" "}
-            <Text style={styles.underline}>Privacy Protocol</Text>.
+            By continuing, you agree to our{" "}
+            <Text style={styles.underline}>Terms of Service</Text>
+            {" "}and{" "}
+            <Text style={styles.underline}>Privacy Policy</Text>.
           </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
 
-      {/* NEW USER ADDRESS MODAL */}
-          {/* <AddressModal
-            email={email}
-            address={address}
-            submitAddress={submitAddress}
-            addressModalVisible={addressModalVisible}
-            setAddressModalVisible={setAddressModalVisible}
-            addressLoading={addressLoading}
-            setAddressLoading={setAddressLoading}
-          /> */}
-          <AddressModal
-            email={email}
-            address={address}
-            addressModalVisible={addressModalVisible}
-            addressLoading={addressLoading}
-            setAddressModalVisible={setAddressModalVisible}
-            setAddressLoading={setAddressLoading}
-          />
-    </SafeAreaView>
-  );
+          <Text style={styles.copyright}>
+            © ELVERO — ALL RIGHTS RESERVED
+          </Text>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+
+    {/* EXISTING ADDRESS MODAL */}
+    <AddressModal
+      email={email}
+      address={address}
+      addressModalVisible={addressModalVisible}
+      addressLoading={addressLoading}
+      setAddressModalVisible={setAddressModalVisible}
+      setAddressLoading={setAddressLoading}
+    />
+  </SafeAreaView>
+);
+
 };
 
 export default LoginScreen;
+
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
+
   container: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 35,
+    paddingHorizontal: 20,
+    paddingTop: 15,
+    paddingBottom: 40,
   },
+
+  // BRAND
   brandRow: {
     flexDirection: "row",
-    justifyContent: "flex-start",
     alignItems: "center",
-    marginBottom: 23,
+    justifyContent: "space-between",
+    marginBottom: 22,
   },
+
   brand: {
-    fontSize: 10,
-    letterSpacing: 1.3,
-    fontWeight: "800",
-    color: "#252525",
+    fontSize: 21,
+    fontWeight: "900",
+    color: "#080808",
+    letterSpacing: 3,
   },
-  encryptionBadge: {
-    backgroundColor: "#F1F1F1",
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  encryptionText: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: "#555",
-  },
-  heading: {
-    fontSize: 27,
-    fontWeight: "700",
-    color: "#171717",
-    letterSpacing: -0.8,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: "#686868",
-    lineHeight: 18,
+
+  brandCaption: {
+    fontSize: 7,
+    color: "#777",
+    letterSpacing: 2,
     marginTop: 3,
-    marginBottom: 18,
+    fontWeight: "600",
   },
-promoBanner: {
-  height: 125,
-  borderRadius: 24,
-  marginBottom: 20,
-  overflow: "hidden",
-},
 
-promoImage: {
-  borderRadius: 24,
-},
-
-promoOverlay: {
-  flex: 1,
-  padding: 17,
-  justifyContent: "center",
-  backgroundColor: "rgba(0,0,0,0.40)",
-},
-
-promoContent: {
-  maxWidth: "80%",
-},
-
-promoLabel: {
-  color: "#E8D6B5",
-  fontSize: 10,
-  fontWeight: "800",
-  letterSpacing: 2,
-  marginBottom: 8,
-},
-
-promoTitle: {
-  color: "#FFFFFF",
-  fontSize: 16,
-  fontWeight: "700",
-  lineHeight: 22,
-},
-  diamondCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 25,
-    backgroundColor: "#FFFFFF",
+  brandMark: {
+    height: 37,
+    width: 37,
+    borderRadius: 20,
+    backgroundColor: "#080808",
     alignItems: "center",
     justifyContent: "center",
   },
-  tabs: {
-    backgroundColor: "#E9E9E9",
-    borderRadius: 30,
-    padding: 4,
-    flexDirection: "row",
-    marginBottom: 25,
+
+  brandMarkText: {
+    fontSize: 19,
+    fontWeight: "300",
+    color: "#FFFFFF",
+    fontStyle: "italic",
   },
-  tab: {
+
+  // HERO
+  hero: {
+    height: 215,
+    borderRadius: 18,
+    overflow: "hidden",
+    marginBottom: 28,
+    backgroundColor: "#222",
+  },
+
+  heroImage: {
+    borderRadius: 18,
+  },
+
+  heroOverlay: {
     flex: 1,
-    paddingVertical: 11,
-    borderRadius: 25,
+    padding: 20,
+    justifyContent: "space-between",
+    backgroundColor: "rgba(0,0,0,0.43)",
+  },
+
+  heroTop: {
+    flexDirection: "row",
     alignItems: "center",
   },
-  activeTab: {
-    backgroundColor: "#050505",
+
+  heroTag: {
+    color: "#FFFFFF",
+    fontSize: 8,
+    letterSpacing: 2,
+    fontWeight: "700",
   },
+
+  heroTagLine: {
+    height: 1,
+    width: 28,
+    backgroundColor: "#FFFFFF",
+    marginLeft: 10,
+    opacity: 0.7,
+  },
+
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: 29,
+    lineHeight: 34,
+    fontWeight: "700",
+    letterSpacing: -0.8,
+  },
+
+  heroSubtitle: {
+    color: "#E0E0E0",
+    fontSize: 10,
+    marginTop: 8,
+    letterSpacing: 0.3,
+  },
+
+  heroFooter: {
+    color: "#E6E6E6",
+    fontSize: 7,
+    letterSpacing: 2,
+    fontWeight: "700",
+  },
+
+  // WELCOME
+  welcomeSection: {
+    marginBottom: 23,
+  },
+
+  eyebrow: {
+    fontSize: 9,
+    letterSpacing: 2,
+    fontWeight: "800",
+    color: "#888",
+    marginBottom: 9,
+  },
+
+  heading: {
+    fontSize: 38,
+    lineHeight: 42,
+    fontWeight: "800",
+    color: "#090909",
+    letterSpacing: -1.8,
+  },
+
+  subtitle: {
+    fontSize: 12,
+    lineHeight: 19,
+    color: "#777",
+    marginTop: 9,
+    maxWidth: 290,
+  },
+
+  // AUTH CARD
+  authCard: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#EAEAEA",
+    borderRadius: 20,
+    padding: 19,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.045,
+    shadowRadius: 15,
+    elevation: 2,
+  },
+
+  cardHeading: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#111",
+  },
+
+  cardSubtitle: {
+    fontSize: 10,
+    color: "#888",
+    marginTop: 5,
+    marginBottom: 21,
+  },
+
+  // TABS
+  tabs: {
+    flexDirection: "row",
+    padding: 4,
+    backgroundColor: "#F1F1F1",
+    borderRadius: 30,
+    marginBottom: 23,
+  },
+
+  tab: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 25,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  activeTab: {
+    backgroundColor: "#080808",
+  },
+
   tabText: {
     fontSize: 10,
-    color: "#555",
-    fontWeight: "600",
+    color: "#777",
+    fontWeight: "700",
   },
+
   activeTabText: {
     color: "#FFFFFF",
   },
+
+  // EMAIL
   emailHeader: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 9,
+    marginBottom: 10,
   },
+
   sectionLabel: {
     fontSize: 9,
+    letterSpacing: 1.2,
     fontWeight: "800",
-    letterSpacing: 0.8,
-    color: "#555",
+    color: "#333",
   },
+
   priority: {
-    color: "#A43C20",
-    fontSize: 9,
-    fontWeight: "600",
+    fontSize: 8,
+    color: "#777",
+    fontWeight: "700",
+    letterSpacing: 0.7,
   },
+
   emailInputContainer: {
-    height: 46,
+    height: 53,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#EAEAEA",
-    borderRadius: 25,
+    borderColor: "#E6E6E6",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 15,
+    backgroundColor: "#FAFAFA",
   },
+
   emailIcon: {
     fontSize: 17,
-    color: "#555",
-    marginRight: 9,
+    color: "#444",
+    marginRight: 11,
   },
+
   emailInput: {
     flex: 1,
     fontSize: 12,
-    color: "#222",
+    color: "#111",
+    height: "100%",
   },
-  sendButton: {
-    backgroundColor: "#050505",
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    minWidth: 55,
-    alignItems: "center",
-  },
-  sendButtonText: {
-    fontSize: 9,
-    fontWeight: "800",
-    color: "#FFFFFF",
-  },
+
   helperText: {
-    color: "#777",
     fontSize: 10,
+    color: "#888",
+    lineHeight: 16,
     marginTop: 9,
-    lineHeight: 15,
   },
-  otpSection: {
-    marginTop: 25,
-    borderTopWidth: 1,
-    borderColor: "#EEEEEE",
-    paddingTop: 17,
-  },
-  otpHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  otpTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#222",
-  },
-  resendText: {
-    fontSize: 10,
-    color: "#A43C20",
-  },
-  otpInput: {
+
+  sendButton: {
     height: 53,
-    backgroundColor: "#F5F5F5",
-    textAlign: "center",
-    fontSize: 22,
-    letterSpacing: 8,
-    color: "#222",
-    borderRadius: 8,
-  },
-  verifyButton: {
-    backgroundColor: "#000",
-    borderRadius: 30,
-    height: 53,
+    backgroundColor: "#080808",
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 20,
   },
-  verifyButtonText: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "600",
+
+  disabledButton: {
+    opacity: 0.65,
   },
-  securityBox: {
-    backgroundColor: "#F4F4F4",
-    padding: 13,
+
+  sendButtonText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.3,
+  },
+
+  // OTP
+  otpSection: {
+    borderTopWidth: 1,
+    borderColor: "#EEEEEE",
+    marginTop: 23,
+    paddingTop: 20,
+  },
+
+  otpHeader: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 22,
-    borderRadius: 5,
+    marginBottom: 15,
   },
-  securityIcon: {
-    fontSize: 20,
-    marginRight: 12,
-    color: "#A43C20",
+
+  otpTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#111",
   },
-  securityTitle: {
+
+  otpDescription: {
     fontSize: 10,
+    color: "#888",
+    marginTop: 5,
+  },
+
+  otpIcon: {
+    fontSize: 24,
+    color: "#111",
+  },
+
+  otpInput: {
+    height: 57,
+    backgroundColor: "#F6F6F6",
+    borderWidth: 1,
+    borderColor: "#EAEAEA",
+    borderRadius: 12,
+    textAlign: "center",
+    fontSize: 22,
+    letterSpacing: 10,
+    color: "#111",
     fontWeight: "700",
-    color: "#222",
   },
-  securitySubtitle: {
-    fontSize: 9,
-    color: "#777",
-    marginTop: 3,
+
+  verifyButton: {
+    height: 53,
+    backgroundColor: "#080808",
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 16,
   },
-  securityShield: {
-    fontSize: 20,
-    color: "#777",
+
+  verifyButtonText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1,
   },
+
+  // GUEST
   dividerRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginVertical: 23,
+    marginVertical: 25,
   },
+
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: "#E5E5E5",
-  },
-  dividerText: {
-    fontSize: 9,
-    color: "#555",
-    marginHorizontal: 12,
-  },
-  socialRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  socialButton: {
-    flex: 1,
-    height: 44,
-    borderWidth: 1,
-    borderColor: "#F0F0F0",
-    borderRadius: 25,
-    justifyContent: "center",
-    alignItems: "center",
-    marginHorizontal: 3,
-  },
-  socialText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#333",
-  },
-  guestButton: {
-    alignItems: "center",
-    marginTop: 25,
-  },
-  guestText: {
-    fontSize: 12,
-    color: "#222",
-  },
-  terms: {
-    textAlign: "center",
-    fontSize: 9,
-    color: "#777",
-    lineHeight: 15,
-    marginTop: 22,
-  },
-  underline: {
-    textDecorationLine: "underline",
-    color: "#333",
-    fontWeight: "600",
+    backgroundColor: "#EAEAEA",
   },
 
-  // ADDRESS MODAL
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    justifyContent: "flex-end",
-  },
-  modalKeyboard: {
-    width: "100%",
-    maxHeight: "90%",
-  },
-  modalContainer: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 27,
-    borderTopRightRadius: 27,
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === "ios" ? 30 : 20,
-  },
-  modalHandle: {
-    width: 42,
-    height: 4,
-    borderRadius: 5,
-    backgroundColor: "#D5D5D5",
-    alignSelf: "center",
-    marginBottom: 22,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 15,
-  },
-  modalEyebrow: {
-    color: "#A43C20",
-    fontSize: 9,
-    fontWeight: "800",
+  dividerText: {
+    fontSize: 7,
     letterSpacing: 1,
-    marginBottom: 7,
-  },
-  modalTitle: {
-    fontSize: 23,
+    color: "#999",
+    marginHorizontal: 10,
     fontWeight: "700",
-    color: "#171717",
   },
-  modalSubtitle: {
-    fontSize: 11,
-    color: "#777",
-    marginTop: 5,
-  },
-  closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 20,
-    backgroundColor: "#F2F2F2",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  closeText: {
-    color: "#333",
-    fontSize: 14,
-  },
-  modalEmail: {
-    fontSize: 11,
-    color: "#A43C20",
-    fontWeight: "600",
-    marginBottom: 20,
-  },
-  inputGroup: {
-    marginBottom: 15,
-  },
-  inputLabel: {
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    color: "#555",
-    marginBottom: 8,
-  },
-  textInput: {
-    height: 48,
+
+  guestButton: {
+    height: 53,
     borderWidth: 1,
-    borderColor: "#E5E5E5",
-    borderRadius: 9,
-    paddingHorizontal: 13,
-    fontSize: 13,
-    color: "#222",
-    backgroundColor: "#FAFAFA",
-  },
-  submitAddressButton: {
-    backgroundColor: "#050505",
-    height: 52,
-    borderRadius: 30,
-    justifyContent: "center",
+    borderColor: "#DDDDDD",
+    borderRadius: 12,
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 10,
+    justifyContent: "center",
   },
-  submitAddressText: {
-    color: "#FFFFFF",
-    fontWeight: "600",
-    fontSize: 13,
+
+  guestText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#111",
+    letterSpacing: 0.5,
   },
-  modalFooter: {
-    fontSize: 9,
-    color: "#888",
-    lineHeight: 14,
+
+  guestArrow: {
+    fontSize: 17,
+    color: "#111",
+    marginLeft: 10,
+  },
+
+  // FOOTER
+  footer: {
+    alignItems: "center",
+    marginTop: 35,
+  },
+
+  footerBrand: {
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: 3,
+    color: "#111",
+    marginBottom: 10,
+  },
+
+  terms: {
     textAlign: "center",
+    color: "#999",
+    fontSize: 9,
+    lineHeight: 16,
+    paddingHorizontal: 12,
+  },
+
+  underline: {
+    color: "#333",
+    fontWeight: "700",
+    textDecorationLine: "underline",
+  },
+
+  copyright: {
+    fontSize: 7,
+    color: "#BBBBBB",
+    letterSpacing: 1.5,
     marginTop: 15,
   },
 });
+

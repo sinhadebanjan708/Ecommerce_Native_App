@@ -49,33 +49,6 @@ export default function HomeScreen() {
           <Text style={styles.item}>• Add cart and wishlist screens</Text>
           <Text style={styles.item}>• Add Razorpay checkout and location</Text>
         </View>
-       <Pressable
-  onPress={async () => {
-    try {
-      console.log("Starting logout...");
-
-      try {
-        await logoutUser(session.refreshToken);
-        console.log("Backend logout successful");
-      } catch (apiError) {
-        console.log(
-          "Backend logout failed:",
-          apiError.response?.data || apiError.message
-        );
-      }
-
-      console.log("Calling AuthContext logout...");
-      await logout();
-
-      console.log("Local logout completed");
-    } catch (error) {
-      console.log("Logout error:", error.message);
-    }
-  }}
-  style={styles.button}
->
-  <Text style={styles.buttonText}>Sign out</Text>
-</Pressable>
       </View>
     </SafeAreaView>
   );

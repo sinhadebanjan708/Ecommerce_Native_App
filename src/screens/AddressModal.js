@@ -14,9 +14,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-
+import { useAuth } from "../context/AuthContext";
 import * as Location from "expo-location";
 import { WebView } from "react-native-webview";
+import { addAddress , createRegisteredCustomer } from "../api/authApi";
 
 import { Ionicons } from "@expo/vector-icons";
 
@@ -35,6 +36,7 @@ const INITIAL_FORM = {
   email: "",
   city: "",
   pincode: "",
+  otp:"",
   state: "",
   latitude: null,
   longitude: null,
@@ -157,10 +159,12 @@ export default function AddressModal({
   submitAddress,
   addressLoading = false,
 }) {
-  const mapRef = useRef(null);
-const [mapReady, setMapReady] = useState(false);
-
-  const [formData, setFormData] = useState({
+ const { login } = useAuth();
+ const mapRef = useRef(null);
+ const [mapReady, setMapReady] = useState(false);
+ const [captureAddressResponse, setCaptureAddressResponse] = useState(false)
+ const [loading, setLoading] = useState(false);
+ const [formData, setFormData] = useState({
     ...INITIAL_FORM,
     email,
   });
@@ -468,7 +472,7 @@ const handleMapMessage = async (event) => {
     const payload = {
       first_name: formData.first_name.trim(),
       last_name: formData.last_name.trim(),
-      address1: formData.address1.trim(),
+      address_line1: formData.address1.trim(),
       phone: formData.phone.trim(),
       email: formData.email.trim().toLowerCase(),
       city: formData.city.trim(),
@@ -479,18 +483,112 @@ const handleMapMessage = async (event) => {
       location_accuracy: formData.location_accuracy,
     };
 
+    let finalPayload = {
+      "first_name": formData.first_name.trim(),
+      "last_name": formData.last_name.trim(),
+      "email": formData.email.trim().toLowerCase(),
+      address:{
+            "address_line1": formData.address1.trim(),
+            "phone": formData.phone.trim(),
+            "city": formData.city.trim(),
+            "pincode": formData.pincode.trim(),
+            "state": formData.state.trim(),
+            "latitude": formData.latitude,
+            "longitude": formData.longitude,
+            "location_accuracy": formData.location_accuracy,
+      }
+    }
+
     try {
         // Add address API CALL
-    //   await submitAddress(payload);
+    //   const dataAddress = await addAddress(payload);
+       setLoading(true)
+        let obj = {email:payload.email, otp :formData.otp}
+        let response =  await addAddress(finalPayload)
+        console.log('otp input to be given__',response)
+        setCaptureAddressResponse(response?.success)
+        Alert.alert(
+        "OTP send successfully",
+        response.message
+      );
     } catch (error) {
       console.warn("Address submission failed:", error);
 
       Alert.alert(
         "Registration failed",
-        "Unable to submit your information. Please try again."
+        "Unable to Add address. Please try again."
       );
     }
+    finally {
+    setLoading(false);
+  }
   };
+const handleSubmitOTPCreate = async () => {
+
+   if(formData && formData.otp.length < 6){
+       Alert.alert(
+         "OTP failed",
+         "Please give a valid otp."
+       );
+     return
+   }
+
+    try {
+        // Add address API CALL
+    //   const dataAddress = await addAddress(payload);
+       setLoading(true)
+        let finalPayload = {email:formData.email.trim().toLowerCase(), otp :formData.otp}
+        let response =  await createRegisteredCustomer(finalPayload)
+
+            const accessToken =
+            response.accessToken ?? response.access_token;
+
+            const refreshToken =
+             response.refreshToken ?? response.refresh_token;
+
+            const user =
+             response.user ?? response.userDetails ?? response.customer ?? {};
+
+             const address =
+             response.address ?? user.address ?? {};
+
+             const permissions =
+             response.permissions ?? user.permissions ?? [];
+
+            if (!accessToken || !refreshToken) {
+                throw new Error("Authentication tokens are missing.");
+            }
+
+        // 2. Prepare session
+        const session = {
+        accessToken,
+        refreshToken,
+        user,
+        address,
+        permissions,
+        };
+
+        // 3. Save session and update global authentication state
+        await login(session);
+        console.log('Refister create a/c',response)
+        setCaptureAddressResponse(response?.success)
+        Alert.alert(
+        "OTP send successfully",
+        response.message
+      );
+    } catch (error) {
+      console.warn("failed to create customer:", error);
+
+      Alert.alert(
+        "Customer Creation failed",
+        "Customer cannot be created"
+      );
+    }
+    finally {
+    setLoading(false);
+  }
+  };
+//   handleSubmitOTPCreate
 
   const closeModal = () => {
     if (typeof setAddressModalVisible === "function") {
@@ -697,7 +795,7 @@ const handleMapMessage = async (event) => {
                 keyboardType: "email-address",
                 autoCapitalize: "none",
               })}
-
+        
               {renderInput({
                 label: "Phone Number",
                 field: "phone",
@@ -745,6 +843,18 @@ const handleMapMessage = async (event) => {
                 placeholder: "Enter your state",
               })}
 
+            {captureAddressResponse && 
+                <>
+                {renderInput({
+                label: "OTP",
+                field: "otp",
+                placeholder: "Enter your OTP to Register",
+                keyboardType: "otp",
+                autoCapitalize: "none",
+              })}
+              </>
+            }
+
               {/* LOCATION COORDINATES */}
               {formData.latitude !== null && (
                 <View style={styles.coordinatesContainer}>
@@ -770,25 +880,48 @@ const handleMapMessage = async (event) => {
               )}
 
               {/* SUBMIT BUTTON */}
-              <TouchableOpacity
+              {!captureAddressResponse &&
+                <TouchableOpacity
+                    style={[
+                    styles.submitAddressButton,
+                    (loading || locationLoading) &&
+                        styles.disabledButton,
+                    ]}
+                    onPress={handleSubmit}
+                    disabled={loading || locationLoading}
+                    activeOpacity={0.8}
+                >
+                    {loading ? (
+                    <ActivityIndicator color="#fff" />
+                    ) : (
+                    <Text style={styles.submitAddressText}>
+                        Add address
+                    </Text>
+                    )}
+                </TouchableOpacity>
+              
+              } 
+
+            {captureAddressResponse &&
+            <TouchableOpacity
                 style={[
                   styles.submitAddressButton,
-                  (addressLoading || locationLoading) &&
+                  (loading || locationLoading) &&
                     styles.disabledButton,
                 ]}
-                onPress={handleSubmit}
-                disabled={addressLoading || locationLoading}
+                onPress={handleSubmitOTPCreate}
+                disabled={loading || locationLoading}
                 activeOpacity={0.8}
               >
-                {addressLoading ? (
+                {loading ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={styles.submitAddressText}>
-                    Continue & Create Account →
+                  <Text style={styles.otpSubmission}>
+                    Register & Create Account
                   </Text>
                 )}
               </TouchableOpacity>
-
+                }
               {/* FOOTER */}
               <Text style={styles.modalFooter}>
                 Your information is securely stored and used
@@ -1050,6 +1183,11 @@ mapAttributionText: {
   },
 
   submitAddressText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+    otpSubmission: {
     fontSize: 14,
     fontWeight: "700",
     color: "#FFFFFF",

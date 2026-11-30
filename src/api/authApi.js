@@ -23,3 +23,21 @@ export async function logoutUser(refreshToken) {
   const { data } = await http.post("/auth/logout", { refreshToken });
   return data;
 }
+
+export async function addAddress(data) {
+  const response = await http.post("/auth/register/send-otp", data);
+  return response.data;
+}
+
+export async function createRegisteredCustomer(data) {
+  const response = await http.post(
+    "/auth/register/verify-otp-create-customer",
+     data 
+  );
+  return response.data;
+}
+
+export const promiseAll = async (promise1, promise2) => {
+  const results = await Promise.all([promise1, promise2]);
+  return results;
+};
