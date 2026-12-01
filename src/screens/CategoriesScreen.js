@@ -23,7 +23,7 @@ import {
 } from "../data/categoryData";
 import { logoutUser } from "../api/authApi";
 import { getAuthSession } from "../utils/authStorage";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import CategorySkeleton from "../skeletionLoader/CategorySkeleton";
 
 if (
@@ -34,7 +34,7 @@ if (
 }
 
 export default function CategoriesScreen({ navigation }) {
-     const { user, logout } = useAuth();
+    //  const { user, logout } = useAuth();
   const [departments, setDepartments] = useState([]);
   const [activeDepartment, setActiveDepartment] = useState(null);
 

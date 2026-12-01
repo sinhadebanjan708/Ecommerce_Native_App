@@ -1,22 +1,38 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   ScrollView,
-  Modal,
-  Alert,
   ActivityIndicator,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
 
+import * as SecureStore from "expo-secure-store";
+import { Ionicons } from "@expo/vector-icons";
+import { useDispatch } from "react-redux";
+
+import { showGlobalConfirm } from "../redux/notificationController";
+import { globalAlertOpen } from "../redux/slices/notificationSlice";
+
+const STORAGE_KEYS = {
+  ACCESS_TOKEN: "access-token",
+  REFRESH_TOKEN: "refresh-token",
+  USER: "user-details",
+  ADDRESS: "user-address",
+  PERMISSIONS: "user-permissions",
+};
+
+const ADDRESSES_KEY = "elvero_saved_addresses";
+const SELECTED_ADDRESS_KEY = "elvero_selected_address";
+
 const EMPTY_ADDRESS = {
   full_name: "",
-  address1: "",
+  address_line1: "",
   city: "",
   pincode: "",
   state: "",
@@ -25,19 +41,131 @@ const EMPTY_ADDRESS = {
 const getAddressId = (address) =>
   address.address_id ?? address.addressId ?? address.id;
 
-const SavedAddresses = ({
-  addresses = [],
-  selectedAddressId = null,
-  onSelect,
-  onAdd,
-  onUpdate,
-  onDelete,
-}) => {
-  const [modalVisible, setModalVisible] = useState(false);
-  const [editingAddress, setEditingAddress] = useState(null);
+const SavedAddresses = () => {
+  const dispatch = useDispatch();
+
+  const [addresses, setAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState(null);
+
   const [form, setForm] = useState(EMPTY_ADDRESS);
+  const [editingAddress, setEditingAddress] = useState(null);
+
+  const [formVisible, setFormVisible] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [username, setUserName] = useState(null);
+
+  // --------------------------------
+  // LOAD ADDRESSES FROM SECURE STORE
+  // --------------------------------
+
+  useEffect(() => {
+    loadAddresses();
+  }, []);
+
+  const loadAddresses = async () => {
+    try {
+      setLoading(true);
+
+      const savedAddresses = await SecureStore.getItemAsync(
+        STORAGE_KEYS.ADDRESS
+      );
+
+      const savedSelectedId = await SecureStore.getItemAsync(
+        SELECTED_ADDRESS_KEY
+      );
+
+      const parsedAddresses = savedAddresses
+        ? JSON.parse(savedAddresses)
+        : [];
+     const savedUser = await SecureStore.getItemAsync(STORAGE_KEYS.USER);
+
+const userData = savedUser ? JSON.parse(savedUser) : null;
+
+const parsedUserName = userData
+  ? `${userData.first_name || ""} ${userData.last_name || ""}`.trim()
+  : "";
+
+setUserName(parsedUserName); 
+
+      const safeAddresses = Array.isArray(parsedAddresses)
+        ? parsedAddresses
+        : [];
+
+      let selectedId = savedSelectedId;
+
+      // If the selected address no longer exists,
+      // select the first available address.
+      const selectedExists = safeAddresses.some(
+        (item) =>
+          String(getAddressId(item)) === String(savedSelectedId)
+      );
+
+      if (!selectedExists) {
+        selectedId = safeAddresses.length
+          ? String(getAddressId(safeAddresses[0]))
+          : null;
+      }
+
+      setAddresses(safeAddresses);
+      setSelectedAddressId(selectedId);
+      setUserName(parsedUserName);
+
+      if (selectedId) {
+        await SecureStore.setItemAsync(
+          SELECTED_ADDRESS_KEY,
+          String(selectedId)
+        );
+      } else {
+        await SecureStore.deleteItemAsync(SELECTED_ADDRESS_KEY);
+      }
+    } catch (error) {
+      console.log("Load addresses error:", error);
+
+      dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Unable to load addresses",
+          message: "Please try again.",
+        })
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --------------------------------
+  // SAVE TO SECURE STORE
+  // --------------------------------
+
+  const persistAddresses = async (updatedAddresses) => {
+    await SecureStore.setItemAsync(
+      ADDRESSES_KEY,
+      JSON.stringify(updatedAddresses)
+    );
+
+    setAddresses(updatedAddresses);
+  };
+
+  const persistSelectedAddress = async (id) => {
+    if (id === null || id === undefined) {
+      await SecureStore.deleteItemAsync(SELECTED_ADDRESS_KEY);
+      setSelectedAddressId(null);
+      return;
+    }
+
+    await SecureStore.setItemAsync(
+      SELECTED_ADDRESS_KEY,
+      String(id)
+    );
+
+    setSelectedAddressId(String(id));
+  };
+
+  // --------------------------------
+  // FORM HANDLING
+  // --------------------------------
 
   const updateField = (key, value) => {
     setForm((previous) => ({
@@ -46,30 +174,35 @@ const SavedAddresses = ({
     }));
   };
 
-  const openAddModal = () => {
-    setEditingAddress(null);
-    setForm({ ...EMPTY_ADDRESS });
-    setModalVisible(true);
-  };
+const openAddForm = () => {
+  setEditingAddress(null);
 
-  const openEditModal = (address) => {
+  setForm({
+    ...EMPTY_ADDRESS,
+    full_name: username || "",
+  });
+
+  setFormVisible(true);
+};
+
+  const openEditForm = (address) => {
     setEditingAddress(address);
 
     setForm({
-      full_name: address.full_name || "",
-      address1: address.address1 || "",
+      full_name: address.full_name || username || "",
+      address_line1: address.address_line1 || "",
       city: address.city || "",
       pincode: String(address.pincode || ""),
       state: address.state || "",
     });
 
-    setModalVisible(true);
+    setFormVisible(true);
   };
 
-  const closeModal = () => {
+  const closeForm = () => {
     if (saving) return;
 
-    setModalVisible(false);
+    setFormVisible(false);
     setEditingAddress(null);
     setForm({ ...EMPTY_ADDRESS });
   };
@@ -77,7 +210,7 @@ const SavedAddresses = ({
   const validateForm = () => {
     const requiredFields = [
       "full_name",
-      "address1",
+      "address_line1",
       "city",
       "pincode",
       "state",
@@ -85,31 +218,43 @@ const SavedAddresses = ({
 
     for (const field of requiredFields) {
       if (!String(form[field] || "").trim()) {
-        Alert.alert(
-          "Missing information",
-          "Please complete all address fields."
+        dispatch(
+          globalAlertOpen({
+            type: "warning",
+            title: "Missing information",
+            message: "Please complete all address fields.",
+          })
         );
+
         return false;
       }
     }
 
     if (!/^\d{6}$/.test(form.pincode.trim())) {
-      Alert.alert(
-        "Invalid pincode",
-        "Please enter a valid 6-digit Indian pincode."
+      dispatch(
+        globalAlertOpen({
+          type: "warning",
+          title: "Invalid pincode",
+          message: "Please enter a valid 6-digit Indian pincode.",
+        })
       );
+
       return false;
     }
 
     return true;
   };
 
+  // --------------------------------
+  // ADD / UPDATE ADDRESS
+  // --------------------------------
+
   const handleSave = async () => {
     if (!validateForm()) return;
 
     const payload = {
       full_name: form.full_name.trim(),
-      address1: form.address1.trim(),
+      address_line1: form.address_line1.trim(),
       city: form.city.trim(),
       pincode: form.pincode.trim(),
       state: form.state.trim(),
@@ -118,87 +263,170 @@ const SavedAddresses = ({
     try {
       setSaving(true);
 
+      let updatedAddresses;
+
       if (editingAddress) {
-        await onUpdate?.(getAddressId(editingAddress), payload);
+        const editingId = getAddressId(editingAddress);
+
+        updatedAddresses = addresses.map((address) =>
+          String(getAddressId(address)) === String(editingId)
+            ? { ...address, ...payload }
+            : address
+        );
       } else {
-        await onAdd?.(payload);
+        const newAddress = {
+          id: String(Date.now()),
+          ...payload,
+        };
+
+        updatedAddresses = [...addresses, newAddress];
       }
 
-      setModalVisible(false);
-      setEditingAddress(null);
-      setForm({ ...EMPTY_ADDRESS });
+      await persistAddresses(updatedAddresses);
 
-      Alert.alert(
-        "Success",
-        editingAddress
-          ? "Your address has been updated."
-          : "Your new address has been saved."
+      // Automatically select the first address added.
+      if (!editingAddress && addresses.length === 0) {
+        const firstAddressId = getAddressId(
+          updatedAddresses[0]
+        );
+
+        await persistSelectedAddress(firstAddressId);
+      }
+
+      closeForm();
+
+      dispatch(
+        globalAlertOpen({
+          type: "success",
+          title: "Success",
+          message: editingAddress
+            ? "Your address has been updated."
+            : "Your new address has been saved.",
+          showButton: false,
+          autoClose: true,
+          duration: 2000,
+        })
       );
     } catch (error) {
-      Alert.alert(
-        "Unable to save",
-        error?.response?.data?.message ||
-          error?.message ||
-          "Something went wrong. Please try again."
+      console.log("Save address error:", error);
+
+      dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Unable to save",
+          message: "Something went wrong. Please try again.",
+        })
       );
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSelect = async (address) => {
-    const id = getAddressId(address);
+  // --------------------------------
+  // SELECT ADDRESS
+  // --------------------------------
 
+  const handleSelect = async (address) => {
     try {
-      await onSelect?.(id);
+      const id = getAddressId(address);
+
+      await persistSelectedAddress(id);
+
+      dispatch(
+        globalAlertOpen({
+          type: "success",
+          title: "Address selected",
+          message: "Your delivery address has been changed.",
+          showButton: false,
+          autoClose: true,
+          duration: 1500,
+        })
+      );
     } catch (error) {
-      Alert.alert(
-        "Unable to select address",
-        error?.response?.data?.message ||
-          error?.message ||
-          "Please try again."
+      dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Unable to select address",
+          message: "Please try again.",
+        })
       );
     }
   };
 
-  const confirmDelete = (address) => {
+  // --------------------------------
+  // DELETE ADDRESS
+  // --------------------------------
+
+  const handleDelete = async (address) => {
     const id = getAddressId(address);
 
-    Alert.alert(
-      "Delete address",
-      "Are you sure you want to delete this saved address?",
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => handleDelete(id),
-        },
-      ]
-    );
-  };
+    const confirmed = await showGlobalConfirm(dispatch, {
+      type: "warning",
+      title: "Delete address",
+      message: "Are you sure you want to delete this saved address?",
+      cancelText: "Cancel",
+      confirmText: "Delete",
+      confirmColor: "#B3261E",
+    });
 
-  const handleDelete = async (id) => {
+    if (!confirmed) return;
+
     try {
       setDeletingId(id);
 
-      await onDelete?.(id);
+      const updatedAddresses = addresses.filter(
+        (item) =>
+          String(getAddressId(item)) !== String(id)
+      );
 
-      Alert.alert("Deleted", "Your address has been deleted.");
+      await persistAddresses(updatedAddresses);
+
+      // If the deleted address was selected,
+      // select the first remaining address.
+      if (String(selectedAddressId) === String(id)) {
+        const nextAddress = updatedAddresses[0];
+
+        await persistSelectedAddress(
+          nextAddress ? getAddressId(nextAddress) : null
+        );
+      }
+
+      // Close the form if the deleted address was being edited.
+      if (
+        editingAddress &&
+        String(getAddressId(editingAddress)) === String(id)
+      ) {
+        closeForm();
+      }
+
+      dispatch(
+        globalAlertOpen({
+          type: "success",
+          title: "Deleted",
+          message: "Your address has been deleted.",
+          showButton: false,
+          autoClose: true,
+          duration: 1500,
+        })
+      );
     } catch (error) {
-      Alert.alert(
-        "Unable to delete",
-        error?.response?.data?.message ||
-          error?.message ||
-          "Please try again."
+      console.log("Delete address error:", error);
+
+      dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Unable to delete",
+          message: "Please try again.",
+        })
       );
     } finally {
       setDeletingId(null);
     }
   };
+
+  // --------------------------------
+  // FORM FIELD
+  // --------------------------------
 
   const renderField = (
     label,
@@ -221,11 +449,18 @@ const SavedAddresses = ({
       />
     </View>
   );
+  // --------------------------------
+  // ADDRESS CARD
+  // --------------------------------
 
   const renderAddress = (address) => {
     const id = getAddressId(address);
-    const selected = String(id) === String(selectedAddressId);
-    const isDeleting = deletingId === id;
+    console.log('kar rhaa hu__',address)
+    const selected =
+      String(id) === String(selectedAddressId);
+
+    const isDeleting =
+      String(deletingId) === String(id);
 
     return (
       <View
@@ -243,12 +478,16 @@ const SavedAddresses = ({
           <View style={styles.cardTop}>
             <View style={styles.addressTypeRow}>
               <View style={styles.addressIcon}>
-                <Text style={styles.addressIconText}>⌂</Text>
+                <Ionicons
+                  name="home-outline"
+                  size={22}
+                  color="#111111"
+                />
               </View>
 
               <View style={{ flex: 1 }}>
                 <Text style={styles.addressName}>
-                  {address.full_name}
+                  {username}
                 </Text>
 
                 <Text style={styles.addressType}>
@@ -263,12 +502,14 @@ const SavedAddresses = ({
                 selected && styles.radioSelected,
               ]}
             >
-              {selected && <View style={styles.radioInner} />}
+              {selected && (
+                <View style={styles.radioInner} />
+              )}
             </View>
           </View>
 
           <Text style={styles.addressText}>
-            {address.address1}
+            {address.address_line1}
           </Text>
 
           <Text style={styles.addressText}>
@@ -289,22 +530,29 @@ const SavedAddresses = ({
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={styles.actionButton}
-            onPress={() => openEditModal(address)}
+            onPress={() => openEditForm(address)}
           >
-            <Text style={styles.editText}>✎  EDIT</Text>
+            <Text style={styles.editText}>
+              ✎  EDIT
+            </Text>
           </TouchableOpacity>
 
           <View style={styles.actionDivider} />
 
           <TouchableOpacity
             style={styles.actionButton}
-            onPress={() => confirmDelete(address)}
+            onPress={() => handleDelete(address)}
             disabled={isDeleting}
           >
             {isDeleting ? (
-              <ActivityIndicator size="small" color="#B3261E" />
+              <ActivityIndicator
+                size="small"
+                color="#B3261E"
+              />
             ) : (
-              <Text style={styles.deleteText}>⌫  DELETE</Text>
+              <Text style={styles.deleteText}>
+                ⌫  DELETE
+              </Text>
             )}
           </TouchableOpacity>
         </View>
@@ -312,162 +560,214 @@ const SavedAddresses = ({
     );
   };
 
-  return (
-    <View style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.eyebrow}>YOUR ACCOUNT</Text>
-          <Text style={styles.heading}>Saved Addresses</Text>
-          <Text style={styles.subtitle}>
-            Manage your delivery destinations.
-          </Text>
-        </View>
+  // --------------------------------
+  // SCREEN
+  // --------------------------------
 
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>
-            {addresses.length}
-          </Text>
-        </View>
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#111111" />
+        <Text style={styles.loadingText}>
+          Loading saved addresses...
+        </Text>
       </View>
+    );
+  }
 
-      {/* ADDRESS LIST */}
-      {addresses.length > 0 ? (
-        <View style={styles.addressList}>
-          {addresses.map(renderAddress)}
-        </View>
-      ) : (
-        <View style={styles.emptyState}>
-          <View style={styles.emptyIcon}>
-            <Text style={styles.emptyIconText}>⌂</Text>
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* HEADER */}
+
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.eyebrow}>
+              YOUR ACCOUNT
+            </Text>
+
+            <Text style={styles.heading}>
+              Saved Addresses
+            </Text>
+
+            <Text style={styles.subtitle}>
+              Manage your delivery destinations.
+            </Text>
           </View>
 
-          <Text style={styles.emptyTitle}>
-            No saved addresses yet
-          </Text>
-
-          <Text style={styles.emptySubtitle}>
-            Add your delivery address to make checkout quicker.
-          </Text>
+          <View style={styles.countBadge}>
+            <Text style={styles.countText}>
+              {addresses.length}
+            </Text>
+          </View>
         </View>
-      )}
 
-      {/* ADD ADDRESS */}
-      <TouchableOpacity
-        style={styles.addButton}
-        onPress={openAddModal}
-        activeOpacity={0.85}
-      >
-        <Text style={styles.addIcon}>＋</Text>
-        <Text style={styles.addButtonText}>ADD NEW ADDRESS</Text>
-      </TouchableOpacity>
+        {/* ADD / EDIT FORM */}
 
-      {/* ADD / EDIT MODAL */}
-      <Modal
-        visible={modalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={closeModal}
-        statusBarTranslucent
-      >
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            style={styles.keyboardContainer}
-          >
-            <View style={styles.modalContainer}>
-              <View style={styles.modalHandle} />
+        {formVisible && (
+          <View style={styles.formCard}>
+            <View style={styles.formHeader}>
+              <View>
+                <Text style={styles.eyebrow}>
+                  DELIVERY DETAILS
+                </Text>
 
-              <View style={styles.modalHeader}>
-                <View>
-                  <Text style={styles.eyebrow}>DELIVERY DETAILS</Text>
+                <Text style={styles.formTitle}>
+                  {editingAddress
+                    ? "Edit Address"
+                    : "Add New Address"}
+                </Text>
 
-                  <Text style={styles.modalTitle}>
-                    {editingAddress
-                      ? "Edit Address"
-                      : "Add New Address"}
-                  </Text>
-
-                  <Text style={styles.modalSubtitle}>
-                    Enter your complete delivery information.
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.closeButton}
-                  onPress={closeModal}
-                  disabled={saving}
-                >
-                  <Text style={styles.closeText}>✕</Text>
-                </TouchableOpacity>
+                <Text style={styles.formSubtitle}>
+                  Enter your complete delivery information.
+                </Text>
               </View>
 
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
+              <TouchableOpacity
+                style={styles.closeButton}
+                onPress={closeForm}
+                disabled={saving}
               >
-                {renderField(
-                  "FULL NAME",
-                  "full_name",
-                  "Enter recipient name"
-                )}
-
-                {renderField(
-                  "ADDRESS",
-                  "address1",
-                  "House number, street, area"
-                )}
-
-                {renderField(
-                  "CITY",
-                  "city",
-                  "Enter your city"
-                )}
-
-                {renderField(
-                  "PINCODE",
-                  "pincode",
-                  "6-digit pincode",
-                  {
-                    keyboardType: "number-pad",
-                    autoCapitalize: "none",
-                    maxLength: 6,
-                  }
-                )}
-
-                {renderField(
-                  "STATE",
-                  "state",
-                  "Enter your state"
-                )}
-
-                <TouchableOpacity
-                  style={[
-                    styles.saveButton,
-                    saving && styles.disabledButton,
-                  ]}
-                  onPress={handleSave}
-                  disabled={saving}
-                  activeOpacity={0.85}
-                >
-                  {saving ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.saveButtonText}>
-                      {editingAddress
-                        ? "UPDATE ADDRESS  →"
-                        : "SAVE ADDRESS  →"}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-
-                <View style={{ height: 25 }} />
-              </ScrollView>
+                <Ionicons
+                  name="close"
+                  size={19}
+                  color="#111111"
+                />
+              </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
+
+            {renderField(
+              "FULL NAME",
+              "full_name",
+              "Enter recipient name"
+            )}
+
+            {renderField(
+              "ADDRESS",
+              "address_line1",
+              "House number, street, area"
+            )}
+
+            {renderField(
+              "CITY",
+              "city",
+              "Enter your city"
+            )}
+
+            {renderField(
+              "PINCODE",
+              "pincode",
+              "6-digit pincode",
+              {
+                keyboardType: "number-pad",
+                autoCapitalize: "none",
+                maxLength: 6,
+              }
+            )}
+
+            {renderField(
+              "STATE",
+              "state",
+              "Enter your state"
+            )}
+
+            <TouchableOpacity
+              style={[
+                styles.saveButton,
+                saving && styles.disabledButton,
+              ]}
+              onPress={handleSave}
+              disabled={saving}
+              activeOpacity={0.85}
+            >
+              {saving ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveButtonText}>
+                  {editingAddress
+                    ? "UPDATE ADDRESS  →"
+                    : "SAVE ADDRESS  →"}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* ADDRESS LIST */}
+
+        <View style={styles.listHeader}>
+          <View>
+            <Text style={styles.listTitle}>
+              Your Addresses
+            </Text>
+
+            <Text style={styles.listSubtitle}>
+              Select an address for delivery.
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.addSmallButton}
+            onPress={openAddForm}
+            activeOpacity={0.8}
+          >
+            <Ionicons
+              name="add"
+              size={18}
+              color="#FFFFFF"
+            />
+
+            <Text style={styles.addSmallText}>
+              ADD NEW
+            </Text>
+          </TouchableOpacity>
         </View>
-      </Modal>
-    </View>
+
+        {addresses.length > 0 ? (
+          <View style={styles.addressList}>
+            {addresses.map(renderAddress)}
+          </View>
+        ) : (
+          <View style={styles.emptyState}>
+            <View style={styles.emptyIcon}>
+              <Ionicons
+                name="location-outline"
+                size={30}
+                color="#111111"
+              />
+            </View>
+
+            <Text style={styles.emptyTitle}>
+              No saved addresses yet
+            </Text>
+
+            <Text style={styles.emptySubtitle}>
+              Add your delivery address to make checkout quicker.
+            </Text>
+
+            {!formVisible && (
+              <TouchableOpacity
+                style={styles.emptyAddButton}
+                onPress={openAddForm}
+              >
+                <Text style={styles.emptyAddButtonText}>
+                  ADD YOUR FIRST ADDRESS
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        <View style={{ height: 35 }} />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -477,16 +777,32 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#FFFFFF",
+  },
+
+  scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 25,
+  },
+
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  loadingText: {
+    color: "#888888",
+    fontSize: 12,
+    marginTop: 12,
   },
 
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 24,
+    marginBottom: 25,
   },
 
   eyebrow: {
@@ -524,6 +840,130 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
   },
+
+  // FORM
+
+  formCard: {
+    borderWidth: 1,
+    borderColor: "#EAEAEA",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 25,
+    backgroundColor: "#FFFFFF",
+  },
+
+  formHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 22,
+  },
+
+  formTitle: {
+    color: "#111111",
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+  },
+
+  formSubtitle: {
+    color: "#888888",
+    fontSize: 10,
+    marginTop: 6,
+  },
+
+  closeButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 20,
+    backgroundColor: "#F2F2F2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  inputGroup: {
+    marginBottom: 17,
+  },
+
+  inputLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1,
+    color: "#444444",
+    marginBottom: 8,
+  },
+
+  input: {
+    height: 49,
+    borderWidth: 1,
+    borderColor: "#E7E7E7",
+    borderRadius: 10,
+    paddingHorizontal: 13,
+    color: "#111111",
+    fontSize: 12,
+    backgroundColor: "#FAFAFA",
+  },
+
+  saveButton: {
+    height: 54,
+    borderRadius: 12,
+    backgroundColor: "#080808",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 10,
+  },
+
+  disabledButton: {
+    opacity: 0.6,
+  },
+
+  saveButtonText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+  },
+
+  // LIST HEADER
+
+  listHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 15,
+  },
+
+  listTitle: {
+    color: "#111111",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+
+  listSubtitle: {
+    color: "#888888",
+    fontSize: 10,
+    marginTop: 5,
+  },
+
+  addSmallButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#080808",
+    paddingHorizontal: 12,
+    height: 37,
+    borderRadius: 9,
+  },
+
+  addSmallText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+    marginLeft: 4,
+  },
+
+  // ADDRESS CARDS
 
   addressList: {
     gap: 14,
@@ -567,11 +1007,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginRight: 11,
-  },
-
-  addressIconText: {
-    color: "#111111",
-    fontSize: 23,
   },
 
   addressName: {
@@ -666,10 +1101,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
+  // EMPTY STATE
+
   emptyState: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 45,
+    paddingVertical: 40,
     paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: "#EAEAEA",
@@ -687,11 +1124,6 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
 
-  emptyIconText: {
-    color: "#111111",
-    fontSize: 32,
-  },
-
   emptyTitle: {
     fontSize: 14,
     fontWeight: "800",
@@ -706,133 +1138,18 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
 
-  addButton: {
-    height: 54,
+  emptyAddButton: {
+    marginTop: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderRadius: 10,
     backgroundColor: "#080808",
-    borderRadius: 13,
-    marginTop: 20,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
   },
 
-  addIcon: {
+  emptyAddButtonText: {
     color: "#FFFFFF",
-    fontSize: 20,
-    marginRight: 9,
-  },
-
-  addButtonText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.3,
-  },
-
-  // MODAL
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    justifyContent: "flex-end",
-  },
-
-  keyboardContainer: {
-    width: "100%",
-    maxHeight: "92%",
-  },
-
-  modalContainer: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 25,
-    borderTopRightRadius: 25,
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === "ios" ? 25 : 15,
-  },
-
-  modalHandle: {
-    height: 4,
-    width: 42,
-    borderRadius: 5,
-    backgroundColor: "#D5D5D5",
-    alignSelf: "center",
-    marginBottom: 24,
-  },
-
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 24,
-  },
-
-  modalTitle: {
-    color: "#111111",
-    fontSize: 24,
-    fontWeight: "800",
-    letterSpacing: -0.8,
-  },
-
-  modalSubtitle: {
-    color: "#888888",
-    fontSize: 10,
-    marginTop: 6,
-  },
-
-  closeButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 20,
-    backgroundColor: "#F2F2F2",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  closeText: {
-    color: "#111111",
-    fontSize: 13,
-  },
-
-  inputGroup: {
-    marginBottom: 17,
-  },
-
-  inputLabel: {
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: 1,
-    color: "#444444",
-    marginBottom: 8,
-  },
-
-  input: {
-    height: 49,
-    borderWidth: 1,
-    borderColor: "#E7E7E7",
-    borderRadius: 10,
-    paddingHorizontal: 13,
-    color: "#111111",
-    fontSize: 12,
-    backgroundColor: "#FAFAFA",
-  },
-
-  saveButton: {
-    height: 54,
-    borderRadius: 12,
-    backgroundColor: "#080808",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
-  },
-
-  disabledButton: {
-    opacity: 0.6,
-  },
-
-  saveButtonText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1.2,
   },
 });

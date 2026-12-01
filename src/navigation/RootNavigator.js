@@ -1,9 +1,10 @@
 
 import React, { useState } from "react";
+
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
-import { useAuth } from "../context/AuthContext";
+import { useSelector } from "react-redux";
 
 import LoginScreen from "../screens/LoginScreen";
 import SplashScreen from "../screens/SplashScreen";
@@ -28,19 +29,15 @@ function PublicNavigator() {
 function PrivateNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {/* Your existing bottom navigation */}
       <Stack.Screen
         name="MainTabs"
         component={ProtectedTabNavigator}
       />
 
-      {/* Separate screen outside bottom navigation */}
       <Stack.Screen
         name="SavedAddresses"
         component={SavedAddressesScreen}
-        options={{
-          animation: "slide_from_right",
-        }}
+        options={{ animation: "slide_from_right" }}
       />
     </Stack.Navigator>
   );
@@ -49,7 +46,10 @@ function PrivateNavigator() {
 export default function RootNavigator() {
   const [showIntro, setShowIntro] = useState(true);
 
-  const { isAuthenticated, isBootstrapping } = useAuth();
+  const {
+    isAuthenticated,
+    isBootstrapping,
+  } = useSelector((state) => state.auth);
 
   if (isBootstrapping) {
     return null;

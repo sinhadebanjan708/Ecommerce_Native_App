@@ -1,11 +1,11 @@
 import React,{useState,useEffect} from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import { getAuthSession } from "../utils/authStorage";
 import { logoutUser } from "../api/authApi";
 
 export default function HomeScreen() {
-  const { user, logout } = useAuth();
+  // const { user, logout } = useAuth();
   const [session, setSession] = useState(null);
 
   useEffect(() => {

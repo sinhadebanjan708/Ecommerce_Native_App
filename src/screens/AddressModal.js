@@ -14,12 +14,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useAuth } from "../context/AuthContext";
+import { loginUser } from "../redux/actions/authAction";
 import * as Location from "expo-location";
 import { WebView } from "react-native-webview";
 import { addAddress , createRegisteredCustomer } from "../api/authApi";
 
 import { Ionicons } from "@expo/vector-icons";
+import { useDispatch } from "react-redux";
 
 const INITIAL_REGION = {
   latitude: 22.5726,
@@ -159,7 +160,7 @@ export default function AddressModal({
   submitAddress,
   addressLoading = false,
 }) {
- const { login } = useAuth();
+ const dispatch =useDispatch()
  const mapRef = useRef(null);
  const [mapReady, setMapReady] = useState(false);
  const [captureAddressResponse, setCaptureAddressResponse] = useState(false)
@@ -569,7 +570,7 @@ const handleSubmitOTPCreate = async () => {
         };
 
         // 3. Save session and update global authentication state
-        await login(session);
+        await dispatch(loginUser(session));
         console.log('Refister create a/c',response)
         setCaptureAddressResponse(response?.success)
         Alert.alert(

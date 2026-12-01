@@ -2,8 +2,8 @@ import { http } from "./http";
 
 export async function requestEmailOtp(email) {
   // Change this path if your Spring Boot controller exposes a different endpoint.
-  const { data } = await http.post("/auth/login", { email });
-  return data;
+  const response = await http.post("/auth/login", { email });
+  return response.data;
 }
 
 export async function checkExsistingUser(email) {

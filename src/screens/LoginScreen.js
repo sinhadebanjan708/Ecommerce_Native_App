@@ -16,17 +16,29 @@ import {
 } from "react-native";
 import axios from "axios";
 import { ImageBackground} from "react-native";
-import { checkExsistingUser, requestEmailOtp , verifyEmailOtp} from "../api/authApi"
+// import { checkExsistingUser, requestEmailOtp , verifyEmailOtp} from "../api/authApi"
 import { saveAuthSession } from "../utils/authStorage";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import AddressModal from "./AddressModal";
+import * as actions from "../redux/actions"
+import { useDispatch, useSelector } from "react-redux";
+import { loginUser } from "../redux/actions/authAction";
+import { globalLoaderClose,globalLoaderOpen } from "../redux/slices/globalSlice";
+import { loginSuccess } from "../redux/slices/authSlice";
+import { globalAlertOpen } from "../redux/slices/notificationSlice";
 
 const LoginScreen = ({ onVerify, navigation }) => {
-  const { login } = useAuth();
+  const dispatch = useDispatch();
+
+const {
+  loading,
+  error,
+} = useSelector((state) => state.auth);
+  // const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [activeTab, setActiveTab] = useState("OTP");
 
-  const [loading, setLoading] = useState(false);
+  // const [loading, setLoading] = useState(false);
   const [userExists, setUserExists] = useState(null);
   const [otp, setOtp] = useState("");
 
@@ -129,7 +141,7 @@ const LoginScreen = ({ onVerify, navigation }) => {
 //     Alert.alert("Email required", "Please enter your email address.");
 //     return;
 //   }
-
+// console.log('dikstra')
 //   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 //   if (!emailRegex.test(normalizedEmail)) {
@@ -138,12 +150,12 @@ const LoginScreen = ({ onVerify, navigation }) => {
 //   }
 
 //   try {
-//     setLoading(true);
+//     dispatch(globalLoaderOpen({ message: "Loading..." }));
 //     setEmail(normalizedEmail);
 
 //     // STEP 1: Check whether the user exists
 //     try {
-//       await checkExsistingUser(normalizedEmail);
+//       await dispatch(actions.checkAvailableUser(normalizedEmail));
 
 //       // API returned success (200): New user
 //       setUserExists(false);
@@ -159,11 +171,11 @@ const LoginScreen = ({ onVerify, navigation }) => {
 //         // STEP 3: Send login OTP to existing user
 //         if(activeTab == "OTP"){
 //             try {
-//               const otpResponse = await requestEmailOtp(normalizedEmail);
+//               const otpResponse = await dispatch(actions.userLoginOTP(normalizedEmail));
     
 //               console.log(
 //                 "Login OTP successfully sent:",
-//                 otpResponse.data
+//                 otpResponse
 //               );
     
 //               setOtp("");
@@ -200,6 +212,7 @@ const LoginScreen = ({ onVerify, navigation }) => {
 //     }
 
 //   } catch (error) {
+//      dispatch(globalLoaderClose())
 //     console.log(
 //       "Check existing user error:",
 //       error.response?.data || error.message
@@ -212,239 +225,221 @@ const LoginScreen = ({ onVerify, navigation }) => {
 //     );
 
 //   } finally {
-//     setLoading(false);
+//    dispatch(globalLoaderClose())
 //   }
 // };
+
 
 const checkExistingUser = async () => {
   const normalizedEmail = email.trim().toLowerCase();
 
   if (!normalizedEmail) {
-    Alert.alert("Email required", "Please enter your email address.");
+    // Alert.alert("Email required", "Please enter your email address.");
+    dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Email Required",
+          message: "Email required Please enter your email address.",
+          showButton: false,
+          autoClose: true,
+          duration: 2000,
+        })
+      );
     return;
   }
+
+  console.log("dikstra");
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (!emailRegex.test(normalizedEmail)) {
-    Alert.alert("Invalid email", "Please enter a valid email address.");
+    // Alert.alert("Invalid email", "Please enter a valid email address.");
+    dispatch(
+      globalAlertOpen({
+        type: "error",
+        title: "Need a valid Email",
+        message: "Invalid email , Please enter a valid email address.",
+        showButton: false,
+         autoClose: true,
+        duration: 2000,
+      })
+    );
     return;
   }
 
   try {
-    setLoading(true);
+    dispatch(globalLoaderOpen({ message: "Loading..." }));
     setEmail(normalizedEmail);
 
-    // STEP 1: Check whether user exists
+    // STEP 1: Check whether the user exists
     try {
-      await checkExsistingUser(normalizedEmail);
-
-      // 200 = New user
-      setUserExists(false);
-      setOtp("");
-      setAddressModalVisible(true);
-      return;
+     let response=  await dispatch(
+        actions.checkAvailableUser(normalizedEmail)
+      );
+      console.log('mark grills',response)
+      // API returned success (200): New user
+      if(response?.success == true){
+        setUserExists(false);
+        setOtp("");
+        setAddressModalVisible(true);
+      }
 
     } catch (error) {
 
-      // Only 409 means existing user
-      if (error.response?.status !== 409) {
+      // STEP 2: HTTP 409 means user already exists
+      if (error.response?.status === 409 || error.status === 409) {
+        setUserExists(true);
+
+        // STEP 3: Send login OTP to existing user
+        if (activeTab === "OTP") {
+          try {
+            const otpResponse = await dispatch(
+              actions.userLoginOTP(normalizedEmail)
+            );
+
+            console.log(
+              "Login OTP successfully sent:",
+              otpResponse
+            );
+
+            setOtp("");
+
+            // Alert.alert(
+            //   "OTP Sent",
+            //   "A verification code has been sent to your email."
+            // );
+            dispatch(
+                globalAlertOpen({
+                  type: "success",
+                  title: "OTP Sent",
+                  message: "A verification code has been sent to your email.",
+                  showButton: false,
+                   autoClose: true,
+                  duration: 2000,
+                })
+              );
+
+          } catch (otpError) {
+            console.log(
+              "OTP sending failed:",
+              otpError.response?.data || otpError.message
+            );
+
+            setUserExists(null);
+
+            // Alert.alert(
+            //   "OTP Sending Failed",
+            //   otpError.response?.data?.message ||
+            //     otpError.message ||
+            //     "Unable to send OTP. Please try again."
+            // );
+            dispatch(
+                globalAlertOpen({
+                  type: "error",
+                  title: "OTP Sending Failed!",
+                  message:  otpError.response?.data?.message ||
+                otpError.message ||
+                "Unable to send OTP. Please try again.",
+                  showButton: false,
+                   autoClose: true,
+                  duration: 2000,
+                })
+              );
+          }
+
+        } else {
+          setUserExists(true);
+
+          // Email and password POST API Call
+        }
+
+      } else {
+        // STEP 4: Any error other than 409 is a real API error
         throw error;
-      }
-
-      setUserExists(true);
-    }
-
-    // STEP 2: Existing user - OTP login
-    if (activeTab === "OTP") {
-      try {
-        const otpResponse = await requestEmailOtp(normalizedEmail);
-
-        console.log("OTP response:", otpResponse.data);
-
-        setOtp("");
-
-        Alert.alert(
-          "OTP Sent Successfully",
-          "A verification code has been sent to your registered email address."
-        );
-
-      } catch (otpError) {
-        console.log(
-          "OTP sending failed:",
-          otpError.response?.data || otpError.message
-        );
-
-        Alert.alert(
-          "OTP Sending Failed",
-          otpError.response?.data?.message ||
-            "Unable to send OTP. Please try again."
-        );
-      }
-
-      return;
-    }
-
-    // STEP 3: Existing user - Email and Password login
-    if (activeTab === "PASSWORD") {
-      try {
-        // Dummy login POST API
-        const loginResponse = await loginWithPassword(
-          normalizedEmail,
-          password
-        );
-
-        console.log("Password login response:", loginResponse.data);
-
-        Alert.alert(
-          "Login Successful",
-          "You have successfully signed in."
-        );
-
-        // TODO: Save tokens and update AuthContext here.
-
-      } catch (loginError) {
-        console.log(
-          "Password login failed:",
-          loginError.response?.data || loginError.message
-        );
-
-        Alert.alert(
-          "Login Failed",
-          loginError.response?.data?.message ||
-            "Invalid email or password. Please try again."
-        );
       }
     }
 
   } catch (error) {
     console.log(
       "Check existing user error:",
-      error.response?.data || error.message
+      error.response?.data || error.message || error
     );
 
-    Alert.alert(
-      "Unable to continue",
-      error.response?.data?.message ||
-        "Something went wrong. Please try again."
-    );
+    // Alert.alert(
+    //   "Unable to continue",
+    //   error.response?.data?.message ||
+    //     error.message ||
+    //     "Something went wrong. Please try again."
+    // );
+    dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Unable to continue",
+          message:  error.response?.data?.message ||
+        error.message ||
+        "Something went wrong. Please try again.",
+          showButton: false,
+           autoClose: true,
+           duration: 2000,
+        })
+      );
 
   } finally {
-    setLoading(false);
+    dispatch(globalLoaderClose());
   }
 };
 
-  // STEP 2: Submit new user's address information
-  // const submitAddress = async () => {
-  //   const { full_name, address1, city, pincode, state } = address;
 
-  //   if (
-  //     !full_name.trim() ||
-  //     !address1.trim() ||
-  //     !city.trim() ||
-  //     !pincode.trim() ||
-  //     !state.trim()
-  //   ) {
-  //     Alert.alert("Missing information", "Please complete all address fields.");
-  //     return;
-  //   }
-
-  //   if (!/^\d{6}$/.test(pincode.trim())) {
-  //     Alert.alert("Invalid pincode", "Enter a valid 6-digit Indian pincode.");
-  //     return;
-  //   }
-
-  //   try {
-  //     setAddressLoading(true);
-
-  //     const registrationData = {
-  //       email,
-  //       full_name: full_name.trim(),
-  //       address1: address1.trim(),
-  //       city: city.trim(),
-  //       pincode: pincode.trim(),
-  //       state: state.trim(),
-  //     };
-
-  //     // Pass data to the parent registration flow.
-  //     // Connect this callback to your actual registration API.
-  //     if (onAddressSubmit) {
-  //       await onAddressSubmit(registrationData);
-  //     }
-
-  //     setAddressModalVisible(false);
-
-  //     Alert.alert(
-  //       "Details saved",
-  //       "Your address information is ready for registration."
-  //     );
-  //   } catch (error) {
-  //     Alert.alert(
-  //       "Registration failed",
-  //       error.message || "Unable to submit your details."
-  //     );
-  //   } finally {
-  //     setAddressLoading(false);
-  //   }
-  // };
-
-  // STEP 3: Verify existing user's OTP
-  // const verifyOtp = async () => {
-  //   if (!otp.trim()) {
-  //     Alert.alert("OTP required", "Please enter your verification code.");
-  //     return;
-  //   }
-
-  //   if (onVerify) {
-  //     await verifyEmailOtp({
-  //       email,
-  //       otp,
-  //     });
-  //   } else {
-  //     Alert.alert(
-  //       "OTP entered",
-  //       "Connect your OTP verification API using the onVerify callback."
-  //     );
-  //   }
-  // };
 
 const verifyOtp = async () => {
   if (!otp.trim()) {
-    Alert.alert("OTP required", "Please enter your verification code.");
+    // Alert.alert("OTP required", "Please enter your verification code.");
+    dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "OTP Verification Failure!",
+          message: "OTP required. Please enter your verification code",
+           showButton: false,
+            autoClose: true,
+             duration: 2000,
+        })
+      );
     return;
   }
 
   try {
-    setLoading(true);
+    dispatch(globalLoaderOpen({ message: "Verifying OTP..." }));
 
     // 1. Verify OTP
-    const response = await verifyEmailOtp(email, otp);
+    let session = await dispatch(
+      actions.verifyLoginotp({ email, otp })
+    );
+    session = session?.data
+    // const result = response;
 
-    const result = response;
-
-    console.log('all result__',result)
+    console.log("all result__", session);
 
     const accessToken =
-      result.accessToken ?? result.access_token;
+      session.accessToken ?? session.access_token;
 
     const refreshToken =
-      result.refreshToken ?? result.refresh_token;
+      session.refreshToken ?? session.refresh_token;
 
     const user =
-      result.user ?? result.userDetails ?? result.customer ?? {};
+      session.user ?? session.userDetails ?? session.customer ?? {};
 
     const address =
-      result.addresses ?? user.addresses ?? {};
+      session.addresses ?? user.addresses ?? {};
 
     const permissions =
-      result.permissions ?? user.permissions ?? [];
+      session.permissions ?? user.permissions ?? [];
 
     if (!accessToken || !refreshToken) {
       throw new Error("Authentication tokens are missing.");
     }
 
     // 2. Prepare session
-    const session = {
+    const sessionCopy = {
       accessToken,
       refreshToken,
       user,
@@ -453,10 +448,9 @@ const verifyOtp = async () => {
     };
 
     // 3. Save session and update global authentication state
-    await login(session);
+    await loginSuccess(sessionCopy);
 
-    // 4. No navigation.replace() required.
-    // RootNavigator automatically renders ProtectedNavigator.
+    // 4. RootNavigator automatically renders ProtectedNavigator.
 
   } catch (error) {
     console.log(
@@ -464,15 +458,28 @@ const verifyOtp = async () => {
       error.response?.data || error.message
     );
 
-    Alert.alert(
-      "Verification Failed",
-      error.response?.data?.message ||
+    // Alert.alert(
+    //   "Verification Failed",
+    //   error.response?.data?.message ||
+    //     error.message ||
+    //     "Invalid or expired OTP."
+    // );
+    dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Verification Failed!",
+          message: error.response?.data?.message ||
         error.message ||
-        "Invalid or expired OTP."
-    );
+        "Invalid or expired OTP.",
+         showButton: false,
+          autoClose: true,
+          duration: 2000,
+        })
+      );
+    
 
   } finally {
-    setLoading(false);
+    dispatch(globalLoaderClose());
   }
 };
 

@@ -10,12 +10,18 @@ import {
   Alert,
   Image,
 } from "react-native";
-import { logoutUser } from "../api/authApi";
+// import { logoutUser } from "../api/authApi";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { getAuthSession } from "../utils/authStorage";
 import AppLoader from "../skeletionLoader/AppLoader";
 import { useNavigation } from "@react-navigation/native";
+import * as actions from "../redux/actions"
+import { useDispatch, useSelector } from "react-redux";
+import { logout } from "../redux/slices/authSlice";
+import { globalLoaderClose,globalLoaderOpen } from "../redux/slices/globalSlice";
+import { showGlobalConfirm } from "../redux/notificationController";
+// import { logoutUser } from "../redux/actions/authAction";
 // import SavedAddresses from "../components/SavedAddresses";
 
 
@@ -104,7 +110,18 @@ const StatCard = ({ number, label, suffix, subtitle }) => (
 );
 
 export default function AccountScreen() {
-      const navigation = useNavigation();
+    const navigation = useNavigation();
+    const dispatch = useDispatch();
+
+const {
+  session,
+  isAuthenticated,
+  loading,
+} = useSelector((state) => state.auth);
+
+const user = session?.user ?? null;
+const addresses = session?.address ?? [];
+const selectedAddress = addresses[0] ?? null;
     const savedAddresses = [
   {
     address_id: 1,
@@ -123,26 +140,27 @@ export default function AccountScreen() {
     state: "West Bengal",
   },
 ];
-  const { user, logout } = useAuth();
-  const [session, setSession] = useState(null);
-    const [loading, setLoading] = useState(false);
+//   const { user, logout } = useAuth();
+//   const [session, setSession] = useState(null);
+//     const [loading, setLoading] = useState(false);
   
-    useEffect(() => {
+    // useEffect(() => {
        
-      const loadSession = async () => {
-        const savedSession = await getAuthSession();
+    //   const loadSession = async () => {
+    //     const savedSession = await getAuthSession();
   
-        console.log("Access Token:", savedSession.accessToken);
-        console.log("Refresh Token:", savedSession.refreshToken);
-        console.log("User:", savedSession.user);
-        console.log("Address Account Screen:", savedSession.address[0]);
-        console.log("Permissions:", savedSession.permissions);
-        setSession(savedSession);
-      };
+    //     console.log("Access Token:", savedSession.accessToken);
+    //     console.log("Refresh Token:", savedSession.refreshToken);
+    //     console.log("Address Account Screen:", savedSession.address[0]);
+    //     console.log("Permissions:", savedSession.permissions);
+    //     setSession(savedSession);
+    //   };
   
-      loadSession();
-    }, []);
-
+    //   loadSession();
+    // }, []);
+    console.log("User A/C screen:", session?.user);
+    console.log("User Address screen:", selectedAddress);
+    
   const handleEditProfile = () => {
     Alert.alert("Edit Profile", "Profile editing coming soon.");
   };
@@ -155,47 +173,83 @@ export default function AccountScreen() {
     Alert.alert("Orders", "Opening all orders...");
   };
 
-  const handleSignOut = () => {
-    Alert.alert(
-      "Sign Out",
-      "Are you sure you want to sign out?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Sign Out",
-          style: "destructive",
-          onPress: async () => {
-            try {
-            setLoading(true)
-            console.log("Starting logout...");
+//   const handleSignOut = () => {
+//     Alert.alert(
+//       "Sign Out",
+//       "Are you sure you want to sign out?",
+//       [
+//         { text: "Cancel", style: "cancel" },
+//         {
+//           text: "Sign Out",
+//           style: "destructive",
+//           onPress: async () => {
+//             try {
+//             // setLoading(true)
+//             dispatch(
+//                 globalLoaderOpen({
+//                     message: "Placing your order",
+//                     fullScreen: true,
+//                     overlay: true,
+//                     size: 65,
+//                 })
+//                 );
+//             console.log("Starting logout...");
         
-            try {
-                await logoutUser(session.refreshToken);
-                console.log("Backend logout successful");
-            } catch (apiError) {
-                setLoading(false)
-                console.log(
-                "Backend logout failed:",
-                apiError.response?.data || apiError.message
-                );
-            }
+//             try {
+//                 // await logoutUser(session.refreshToken);
+//                 await dispatch(actions.userLogout(session.refreshToken))
+//                 //   await dispatch(logoutUser()).unwrap();
+//                 console.log("Backend logout successful");
+//             } catch (apiError) {
+//                 // setLoading(false)
+//                 dispatch(globalLoaderClose()) 
+//                 console.log(
+//                 "Backend logout failed:",
+//                 apiError.response?.data || apiError.message
+//                 );
+//             }
         
-            console.log("Calling AuthContext logout...");
-            await logout();
+//             console.log("Calling AuthContext logout...");
+//             await logout();
         
-            console.log("Local logout completed");
-            } catch (error) {
-                setLoading(false)
-                console.log("Logout error:", error.message);
-            }finally{
-                    setLoading(false)
-            }
-          },
-        },
-      ]
-    );
-  };
+//             console.log("Local logout completed");
+//             } catch (error) {
+//                  dispatch(globalLoaderClose()) 
+//                 console.log("Logout error:", error.message);
+//             }finally{
+//                    dispatch(globalLoaderClose()) 
+//                     // setLoading(false)
+//             }
+//           },
+//         },
+//       ]
+//     );
+//   };
 
+const handleSignOut = async () => {
+  const confirmed = await showGlobalConfirm(dispatch, {
+    type: "warning",
+    title: "Sign Out",
+    message: "Are you sure you want to sign out?",
+    cancelText: "Stay",
+    confirmText: "Sign Out",
+    confirmColor: "#DC2626",
+  });
+
+  if (!confirmed) return;
+
+  try {
+    dispatch(globalLoaderOpen({ message: "Signing out..." }));
+
+    await dispatch(actions.userLogout(session.refreshToken));
+    await logout();
+
+  } catch (error) {
+    console.log(error);
+  } finally {
+    dispatch(globalLoaderClose());
+  }
+};
   const handleSelectAddress = async (addressId) => {
   await http.patch(
     "/customer/checkout/address",
@@ -246,11 +300,11 @@ const handleDeleteAddress = async (id) => {
 
   return (
     <View style={styles.container}>
-        <AppLoader
+        {/* <AppLoader
             visible={loading}
             message="Loading products"
             fullScreen
-            />
+            /> */}
 
     {/* <SavedAddresses
     addresses={savedAddresses}
@@ -277,10 +331,10 @@ const handleDeleteAddress = async (id) => {
         </View>
 
         <View style={styles.profileInfo}>
-          <Text style={styles.profileName}>{`${user.first_name} ${user.last_name}`}</Text>
-          <Text style={styles.profileEmail}>{user.email}</Text>
+          <Text style={styles.profileName}>{`${session?.user.first_name} ${session?.user.last_name}`}</Text>
+          <Text style={styles.profileEmail}>{session.user.email}</Text>
           <Text style={styles.memberSince}>
-            Phone Number {user.memberSince}
+            Phone Number {session?.user.memberSince}
           </Text>
         </View>
 

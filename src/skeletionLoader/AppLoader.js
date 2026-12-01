@@ -9,19 +9,23 @@ import {
   Modal,
 } from "react-native";
 
-const AppLoader = ({
-  visible = true,
-  message = "Loading",
-  fullScreen = false,
-  overlay = false,
-  size = 58,
-}) => {
+import { useSelector } from "react-redux";
+
+const AppLoader = () => {
+  const {
+    isOpen,
+    message,
+    fullScreen,
+    overlay,
+    size,
+  } = useSelector((state) => state.global);
+
   const rotation = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0.75)).current;
   const opacity = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
-    if (!visible) return;
+    if (!isOpen) return;
 
     const rotateAnimation = Animated.loop(
       Animated.timing(rotation, {
@@ -70,9 +74,9 @@ const AppLoader = ({
       rotateAnimation.stop();
       pulseAnimation.stop();
     };
-  }, [visible, rotation, pulse, opacity]);
+  }, [isOpen, rotation, pulse, opacity]);
 
-  if (!visible) return null;
+  if (!isOpen) return null;
 
   const spin = rotation.interpolate({
     inputRange: [0, 1],
@@ -84,7 +88,11 @@ const AppLoader = ({
       <View
         style={[
           styles.loader,
-          { width: size, height: size, borderRadius: size / 2 },
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+          },
         ]}
       >
         <Animated.View
@@ -136,7 +144,7 @@ const AppLoader = ({
   if (overlay || fullScreen) {
     return (
       <Modal
-        visible={visible}
+        visible={isOpen}
         transparent
         animationType="fade"
         statusBarTranslucent
