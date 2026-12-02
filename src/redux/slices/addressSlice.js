@@ -1,0 +1,93 @@
+
+import { createSlice } from "@reduxjs/toolkit";
+
+
+const initialState = {
+  session: null,
+
+  token: null,
+  refreshToken: null,
+
+  user: null,
+  loggedInUser: null,
+
+  addressList: [],
+  permissions: [],
+  menus: [],
+
+  isAuthenticated: false,
+  isBootstrapping: true,
+
+  status: "idle",
+  loading: false,
+  error: null,
+
+  availableUser: null,
+  emailId: null,
+};
+
+const addressSlice = createSlice({
+  name: "auth",
+  initialState,
+
+  reducers: {
+    // loginSuccess: (state, action) => {
+    //   const session = action.payload;
+
+    //   state.session = session;
+    //     console.log('GTA 6',session)
+    //   state.token = session.accessToken;
+    //   state.refreshToken = session.refreshToken;
+    //   state.accessToken = session.accessToken;
+
+    //   state.user = session.user;
+    //   state.loggedInUser = session.user;
+
+    //   state.address = session.addresses;
+    //   state.permissions = session.permissions ?? [];
+    //   state.menus = session.menus ?? [];
+
+    //   state.isAuthenticated = true;
+    //   state.isBootstrapping = false;
+
+    //   state.status = "succeeded";
+    //   state.loading = false;
+    //   state.error = null;
+    // },
+
+    // restoreSessionSuccess: (state, action) => {
+    //   const session = action.payload;
+
+    //   state.session = session;
+
+    //   state.token = session?.accessToken ?? null;
+    //   state.refreshToken = session?.refreshToken ?? null;
+
+    //   state.user = session?.user ?? null;
+    //   state.loggedInUser = session?.user ?? null;
+
+    //   state.address = session?.address ?? null;
+    //   state.permissions = session?.permissions ?? [];
+    //   state.menus = session?.menus ?? [];
+
+    //   state.isAuthenticated = Boolean(session?.accessToken);
+    //   state.isBootstrapping = false;
+    // },
+
+    // checkUserAvailable: (state, action) => {
+    //   state.availableUser = action.payload;
+    // },
+
+    storeAddressList: (state, action) => {
+      state.addressList = action.payload;
+      state.loading = false;
+    },
+
+  },
+});
+
+export const {
+ storeAddressList
+} = addressSlice.actions;
+
+export default addressSlice.reducer;

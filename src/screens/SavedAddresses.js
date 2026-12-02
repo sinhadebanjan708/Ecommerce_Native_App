@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -12,22 +12,23 @@ import {
   Platform,
 } from "react-native";
 
+import { useFocusEffect } from "@react-navigation/native";
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { useDispatch } from "react-redux";
 
+import * as actions from "../redux/actions";
 import { showGlobalConfirm } from "../redux/notificationController";
+import {
+  globalLoaderOpen,
+  globalLoaderClose,
+} from "../redux/slices/globalSlice";
 import { globalAlertOpen } from "../redux/slices/notificationSlice";
 
 const STORAGE_KEYS = {
-  ACCESS_TOKEN: "access-token",
-  REFRESH_TOKEN: "refresh-token",
   USER: "user-details",
-  ADDRESS: "user-address",
-  PERMISSIONS: "user-permissions",
 };
 
-const ADDRESSES_KEY = "elvero_saved_addresses";
 const SELECTED_ADDRESS_KEY = "elvero_selected_address";
 
 const EMPTY_ADDRESS = {
@@ -36,10 +37,44 @@ const EMPTY_ADDRESS = {
   city: "",
   pincode: "",
   state: "",
+  deliveryLocationType: "HOME",
 };
 
 const getAddressId = (address) =>
-  address.address_id ?? address.addressId ?? address.id;
+  address?.address_id ?? address?.addressId ?? address?.id;
+
+// Handle Redux action responses.
+const unwrapActionResult = (result) => {
+  if (result?.meta?.requestStatus === "rejected") {
+    throw new Error(
+      result.payload?.message ||
+        result.error?.message ||
+        "Address request failed"
+    );
+  }
+
+  if (result?.success === false) {
+    throw new Error(result.message || "Address request failed");
+  }
+
+  return result?.payload ?? result?.data ?? result;
+};
+
+// Extract address array from common API response structures.
+const extractAddressList = (result) => {
+  const response = unwrapActionResult(result);
+
+  const possibleLists = [
+    response,
+    response?.addresses,
+    response?.data,
+    response?.data?.addresses,
+    response?.result,
+    response?.result?.addresses,
+  ];
+
+  return possibleLists.find(Array.isArray) || [];
+};
 
 const SavedAddresses = () => {
   const dispatch = useDispatch();
@@ -54,63 +89,49 @@ const SavedAddresses = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-  const [username, setUserName] = useState(null);
+  const [username, setUserName] = useState("");
 
   // --------------------------------
-  // LOAD ADDRESSES FROM SECURE STORE
+  // GET ADDRESS LIST
   // --------------------------------
 
-  useEffect(() => {
-    loadAddresses();
-  }, []);
-
-  const loadAddresses = async () => {
+  const refreshAddressList = useCallback(async () => {
     try {
       setLoading(true);
 
-      const savedAddresses = await SecureStore.getItemAsync(
-        STORAGE_KEYS.ADDRESS
-      );
+      console.log("Calling GET address API...");
 
+      const result = await dispatch(actions.viewAddressList());
+
+      console.log("GET address response:", result);
+
+      const addressList = extractAddressList(result);
+
+      console.log("Extracted addresses:", addressList);
+
+      setAddresses(addressList);
+
+      // Restore previously selected address.
       const savedSelectedId = await SecureStore.getItemAsync(
         SELECTED_ADDRESS_KEY
       );
 
-      const parsedAddresses = savedAddresses
-        ? JSON.parse(savedAddresses)
-        : [];
-     const savedUser = await SecureStore.getItemAsync(STORAGE_KEYS.USER);
-
-const userData = savedUser ? JSON.parse(savedUser) : null;
-
-const parsedUserName = userData
-  ? `${userData.first_name || ""} ${userData.last_name || ""}`.trim()
-  : "";
-
-setUserName(parsedUserName); 
-
-      const safeAddresses = Array.isArray(parsedAddresses)
-        ? parsedAddresses
-        : [];
-
-      let selectedId = savedSelectedId;
-
-      // If the selected address no longer exists,
-      // select the first available address.
-      const selectedExists = safeAddresses.some(
-        (item) =>
-          String(getAddressId(item)) === String(savedSelectedId)
+      const selectedExists = addressList.some(
+        (address) =>
+          String(getAddressId(address)) === String(savedSelectedId)
       );
 
-      if (!selectedExists) {
-        selectedId = safeAddresses.length
-          ? String(getAddressId(safeAddresses[0]))
-          : null;
-      }
+      const defaultAddress = addressList.find(
+        (address) => address.is_default === true
+      );
 
-      setAddresses(safeAddresses);
-      setSelectedAddressId(selectedId);
-      setUserName(parsedUserName);
+      const selectedId = selectedExists
+        ? String(savedSelectedId)
+        : defaultAddress
+          ? String(getAddressId(defaultAddress))
+          : addressList.length
+            ? String(getAddressId(addressList[0]))
+            : null;
 
       if (selectedId) {
         await SecureStore.setItemAsync(
@@ -120,33 +141,50 @@ setUserName(parsedUserName);
       } else {
         await SecureStore.deleteItemAsync(SELECTED_ADDRESS_KEY);
       }
+
+      setSelectedAddressId(selectedId);
+
+      // Get customer name.
+      const savedUser = await SecureStore.getItemAsync(STORAGE_KEYS.USER);
+
+      const userData = savedUser
+        ? JSON.parse(savedUser)
+        : null;
+
+      setUserName(
+        userData
+          ? `${userData.first_name || ""} ${userData.last_name || ""}`.trim()
+          : ""
+      );
+
+      return addressList;
     } catch (error) {
-      console.log("Load addresses error:", error);
+      console.log("GET address API error:", error);
 
       dispatch(
         globalAlertOpen({
           type: "error",
           title: "Unable to load addresses",
-          message: "Please try again.",
+          message: error?.message || "Please try again.",
         })
       );
+
+      throw error;
     } finally {
       setLoading(false);
     }
-  };
+  }, [dispatch]);
+
+  // GET API runs whenever the screen is opened or focused.
+  useFocusEffect(
+    useCallback(() => {
+      refreshAddressList().catch(() => {});
+    }, [refreshAddressList])
+  );
 
   // --------------------------------
-  // SAVE TO SECURE STORE
+  // SELECTED ADDRESS STORAGE
   // --------------------------------
-
-  const persistAddresses = async (updatedAddresses) => {
-    await SecureStore.setItemAsync(
-      ADDRESSES_KEY,
-      JSON.stringify(updatedAddresses)
-    );
-
-    setAddresses(updatedAddresses);
-  };
 
   const persistSelectedAddress = async (id) => {
     if (id === null || id === undefined) {
@@ -174,16 +212,17 @@ setUserName(parsedUserName);
     }));
   };
 
-const openAddForm = () => {
-  setEditingAddress(null);
+  const openAddForm = () => {
+    setEditingAddress(null);
 
-  setForm({
-    ...EMPTY_ADDRESS,
-    full_name: username || "",
-  });
+    setForm({
+      ...EMPTY_ADDRESS,
+      full_name: username || "",
+      deliveryLocationType: "HOME",
+    });
 
-  setFormVisible(true);
-};
+    setFormVisible(true);
+  };
 
   const openEditForm = (address) => {
     setEditingAddress(address);
@@ -194,6 +233,10 @@ const openAddForm = () => {
       city: address.city || "",
       pincode: String(address.pincode || ""),
       state: address.state || "",
+      deliveryLocationType:
+        address.delivery_location_type ||
+        address.deliveryLocationType ||
+        "HOME",
     });
 
     setFormVisible(true);
@@ -206,6 +249,10 @@ const openAddForm = () => {
     setEditingAddress(null);
     setForm({ ...EMPTY_ADDRESS });
   };
+
+  // --------------------------------
+  // FORM VALIDATION
+  // --------------------------------
 
   const validateForm = () => {
     const requiredFields = [
@@ -258,42 +305,46 @@ const openAddForm = () => {
       city: form.city.trim(),
       pincode: form.pincode.trim(),
       state: form.state.trim(),
+      delivery_location_type: form.deliveryLocationType,
     };
 
     try {
       setSaving(true);
 
-      let updatedAddresses;
+      dispatch(globalLoaderOpen());
 
       if (editingAddress) {
-        const editingId = getAddressId(editingAddress);
+        // UPDATE ADDRESS
+        const addressId = getAddressId(editingAddress);
 
-        updatedAddresses = addresses.map((address) =>
-          String(getAddressId(address)) === String(editingId)
-            ? { ...address, ...payload }
-            : address
+        if (!addressId) {
+          throw new Error("Address ID is missing.");
+        }
+
+        const updateResult = await dispatch(
+          actions.updateAddress(addressId, payload)
         );
+
+        unwrapActionResult(updateResult);
+
+        console.log("Address updated successfully:", updateResult);
       } else {
-        const newAddress = {
-          id: String(Date.now()),
-          ...payload,
-        };
-
-        updatedAddresses = [...addresses, newAddress];
-      }
-
-      await persistAddresses(updatedAddresses);
-
-      // Automatically select the first address added.
-      if (!editingAddress && addresses.length === 0) {
-        const firstAddressId = getAddressId(
-          updatedAddresses[0]
+        // ADD ADDRESS
+        const addResult = await dispatch(
+          actions.addNewAddress(payload)
         );
 
-        await persistSelectedAddress(firstAddressId);
+        unwrapActionResult(addResult);
+
+        console.log("Address added successfully:", addResult);
       }
 
-      closeForm();
+      // GET updated addresses after successful POST or PUT.
+      await refreshAddressList();
+
+      setFormVisible(false);
+      setEditingAddress(null);
+      setForm({ ...EMPTY_ADDRESS });
 
       dispatch(
         globalAlertOpen({
@@ -313,24 +364,60 @@ const openAddForm = () => {
       dispatch(
         globalAlertOpen({
           type: "error",
-          title: "Unable to save",
-          message: "Something went wrong. Please try again.",
+          title: "Unable to save address",
+          message:
+            error?.message ||
+            "Something went wrong. Please try again.",
         })
       );
     } finally {
+      dispatch(globalLoaderClose());
       setSaving(false);
     }
   };
 
   // --------------------------------
-  // SELECT ADDRESS
+  // SELECT ADDRESS API
   // --------------------------------
 
   const handleSelect = async (address) => {
-    try {
-      const id = getAddressId(address);
+    const addressId = getAddressId(address);
 
-      await persistSelectedAddress(id);
+    if (!addressId) {
+      dispatch(
+        globalAlertOpen({
+          type: "error",
+          title: "Invalid address",
+          message: "Address ID is missing.",
+        })
+      );
+
+      return;
+    }
+
+    if (String(selectedAddressId) === String(addressId)) {
+      return;
+    }
+
+    try {
+      dispatch(
+        globalLoaderOpen({ message: "Selecting address..." })
+      );
+
+      const result = await dispatch(
+        actions.setUserAddress(addressId)
+      );
+
+      if (!result?.success) {
+        throw new Error(
+          result?.message || "Unable to select this address."
+        );
+      }
+
+      // Update UI and local storage only after API success.
+      await persistSelectedAddress(addressId);
+
+      console.log("Selected address response:", result.data);
 
       dispatch(
         globalAlertOpen({
@@ -343,86 +430,146 @@ const openAddForm = () => {
         })
       );
     } catch (error) {
+      console.log("Select address error:", error);
+
       dispatch(
         globalAlertOpen({
           type: "error",
           title: "Unable to select address",
-          message: "Please try again.",
+          message: error?.message || "Please try again.",
         })
       );
+    } finally {
+      dispatch(globalLoaderClose());
     }
   };
 
   // --------------------------------
   // DELETE ADDRESS
+  // Existing local-only delete behavior
   // --------------------------------
 
-  const handleDelete = async (address) => {
-    const id = getAddressId(address);
+//   const handleDelete = async (address) => {
+//     const id = getAddressId(address);
 
-    const confirmed = await showGlobalConfirm(dispatch, {
-      type: "warning",
-      title: "Delete address",
-      message: "Are you sure you want to delete this saved address?",
-      cancelText: "Cancel",
-      confirmText: "Delete",
-      confirmColor: "#B3261E",
-    });
+//     const confirmed = await showGlobalConfirm(dispatch, {
+//       type: "warning",
+//       title: "Delete address",
+//       message: "Are you sure you want to delete this saved address?",
+//       cancelText: "Cancel",
+//       confirmText: "Delete",
+//       confirmColor: "#B3261E",
+//     });
 
-    if (!confirmed) return;
+//     if (!confirmed) return;
 
-    try {
-      setDeletingId(id);
+//     try {
+//       setDeletingId(id);
 
-      const updatedAddresses = addresses.filter(
-        (item) =>
-          String(getAddressId(item)) !== String(id)
-      );
+//       const updatedAddresses = addresses.filter(
+//         (item) => String(getAddressId(item)) !== String(id)
+//       );
 
-      await persistAddresses(updatedAddresses);
+//       setAddresses(updatedAddresses);
 
-      // If the deleted address was selected,
-      // select the first remaining address.
-      if (String(selectedAddressId) === String(id)) {
-        const nextAddress = updatedAddresses[0];
+//       if (String(selectedAddressId) === String(id)) {
+//         const nextAddress = updatedAddresses[0];
 
-        await persistSelectedAddress(
-          nextAddress ? getAddressId(nextAddress) : null
-        );
-      }
+//         await persistSelectedAddress(
+//           nextAddress ? getAddressId(nextAddress) : null
+//         );
+//       }
 
-      // Close the form if the deleted address was being edited.
-      if (
-        editingAddress &&
-        String(getAddressId(editingAddress)) === String(id)
-      ) {
-        closeForm();
-      }
+//       if (
+//         editingAddress &&
+//         String(getAddressId(editingAddress)) === String(id)
+//       ) {
+//         setFormVisible(false);
+//         setEditingAddress(null);
+//       }
 
-      dispatch(
-        globalAlertOpen({
-          type: "success",
-          title: "Deleted",
-          message: "Your address has been deleted.",
-          showButton: false,
-          autoClose: true,
-          duration: 1500,
-        })
-      );
-    } catch (error) {
-      console.log("Delete address error:", error);
+//       dispatch(
+//         globalAlertOpen({
+//           type: "success",
+//           title: "Deleted",
+//           message: "Your address has been deleted.",
+//           showButton: false,
+//           autoClose: true,
+//           duration: 1500,
+//         })
+//       );
+//     } catch (error) {
+//       console.log("Delete address error:", error);
 
+//       dispatch(
+//         globalAlertOpen({
+//           type: "error",
+//           title: "Unable to delete",
+//           message: "Please try again.",
+//         })
+//       );
+//     } finally {
+//       setDeletingId(null);
+//     }
+//   };
+
+const handleDeleteAddress = async (address) => {
+  const addressId = getAddressId(address);
+
+  if (!addressId) {
+    dispatch(
+      globalAlertOpen({
+        type: "error",
+        title: "Error",
+        message: "Address ID not found.",
+      })
+    );
+    return;
+  }
+
+  const confirmed = await showGlobalConfirm(dispatch, {
+    title: "Delete Address",
+    message: "Are you sure you want to delete this address?",
+    confirmText: "Delete",
+    cancelText: "Cancel",
+  });
+
+  if (!confirmed) return;
+
+  try {
+    const result = await dispatch(actions.deleteAddress(addressId));
+
+    if (!result?.success) {
       dispatch(
         globalAlertOpen({
           type: "error",
-          title: "Unable to delete",
-          message: "Please try again.",
+          title: "Delete Failed",
+          message: result?.message || "Unable to delete address.",
         })
       );
-    } finally {
-      setDeletingId(null);
+      return;
     }
-  };
+
+    // Fetch the latest address list after successful deletion.
+    await refreshAddressList();
+
+    dispatch(
+      globalAlertOpen({
+        type: "success",
+        title: "Success",
+        message: result?.message || "Address deleted successfully.",
+      })
+    );
+  } catch (error) {
+    dispatch(
+      globalAlertOpen({
+        type: "error",
+        title: "Error",
+        message: error?.message || "Something went wrong.",
+      })
+    );
+  }
+};
 
   // --------------------------------
   // FORM FIELD
@@ -449,18 +596,30 @@ const openAddForm = () => {
       />
     </View>
   );
+
   // --------------------------------
   // ADDRESS CARD
   // --------------------------------
 
   const renderAddress = (address) => {
-    const id = getAddressId(address);
-    console.log('kar rhaa hu__',address)
-    const selected =
-      String(id) === String(selectedAddressId);
+ const id = getAddressId(address);
 
-    const isDeleting =
-      String(deletingId) === String(id);
+  // Compare IDs as strings to handle number/string differences.
+  const selected =
+    selectedAddressId != null &&
+    id != null &&
+    String(selectedAddressId) === String(id);
+
+//     if (
+//   selectedAddressId != null &&
+//   String(selectedAddressId) === String(id)
+// ) {
+//   return;
+// }
+
+  const isDeleting =
+    deletingId != null &&
+    String(deletingId) === String(id);
 
     return (
       <View
@@ -487,11 +646,13 @@ const openAddForm = () => {
 
               <View style={{ flex: 1 }}>
                 <Text style={styles.addressName}>
-                  {username}
+                  {address.full_name}
                 </Text>
 
                 <Text style={styles.addressType}>
-                  SAVED ADDRESS
+                  {address.delivery_location_type ||
+                    address.deliveryLocationType ||
+                    "SAVED ADDRESS"}
                 </Text>
               </View>
             </View>
@@ -533,28 +694,34 @@ const openAddForm = () => {
             onPress={() => openEditForm(address)}
           >
             <Text style={styles.editText}>
-              ✎  EDIT
+              ✎ EDIT
             </Text>
           </TouchableOpacity>
 
           <View style={styles.actionDivider} />
 
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => handleDelete(address)}
-            disabled={isDeleting}
-          >
-            {isDeleting ? (
-              <ActivityIndicator
-                size="small"
-                color="#B3261E"
-              />
-            ) : (
-              <Text style={styles.deleteText}>
-                ⌫  DELETE
-              </Text>
-            )}
-          </TouchableOpacity>
+     <TouchableOpacity
+  style={[
+    styles.actionButton,
+    selected && styles.disabledDeleteButton,
+  ]}
+  onPress={() => handleDeleteAddress(address)}
+  disabled={selected || isDeleting}
+  activeOpacity={selected || isDeleting ? 1 : 0.7}
+>
+  {isDeleting ? (
+    <ActivityIndicator size="small" color="#999999" />
+  ) : (
+    <Text
+      style={[
+        styles.deleteText,
+        selected && styles.disabledDeleteButtonText,
+      ]}
+    >
+      {selected ? "SELECTED ADDRESS" : "⌫ DELETE"}
+    </Text>
+  )}
+</TouchableOpacity>
         </View>
       </View>
     );
@@ -568,6 +735,7 @@ const openAddForm = () => {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#111111" />
+
         <Text style={styles.loadingText}>
           Loading saved addresses...
         </Text>
@@ -660,6 +828,79 @@ const openAddForm = () => {
               "city",
               "Enter your city"
             )}
+
+            {/* DELIVERY LOCATION TYPE */}
+
+            <View style={styles.locationTypeContainer}>
+              <Text style={styles.fieldLabel}>
+                DELIVERY LOCATION TYPE
+              </Text>
+
+              <View style={styles.locationTypeRow}>
+                {[
+                  {
+                    label: "Home",
+                    value: "HOME",
+                    icon: "home-outline",
+                  },
+                  {
+                    label: "Work",
+                    value: "WORK",
+                    icon: "briefcase-outline",
+                  },
+                  {
+                    label: "Other",
+                    value: "OTHER",
+                    icon: "location-outline",
+                  },
+                ].map((item) => {
+                  const isSelected =
+                    form.deliveryLocationType === item.value;
+
+                  return (
+                    <TouchableOpacity
+                      key={item.value}
+                      style={[
+                        styles.locationTypeOption,
+                        isSelected && styles.locationTypeSelected,
+                      ]}
+                      onPress={() =>
+                        setForm((previous) => ({
+                          ...previous,
+                          deliveryLocationType: item.value,
+                        }))
+                      }
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons
+                        name={item.icon}
+                        size={21}
+                        color={isSelected ? "#101612" : "#777777"}
+                      />
+
+                      <Text
+                        style={[
+                          styles.locationTypeText,
+                          isSelected &&
+                            styles.locationTypeTextSelected,
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+
+                      {isSelected && (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={16}
+                          color="#070c09"
+                          style={styles.locationCheck}
+                        />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
 
             {renderField(
               "PINCODE",
@@ -772,13 +1013,63 @@ const openAddForm = () => {
 };
 
 export default SavedAddresses;
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
+locationTypeContainer: {
+  marginTop: 18,
+  marginBottom: 20,
+},
 
+fieldLabel: {
+  fontSize: 11,
+  fontWeight: "700",
+  color: "#777777",
+  letterSpacing: 1,
+  marginBottom: 12,
+},
+
+locationTypeRow: {
+  flexDirection: "row",
+  gap: 10,
+},
+
+locationTypeOption: {
+  flex: 1,
+  minHeight: 82,
+  borderWidth: 1,
+  borderColor: "#E5E5E5",
+  borderRadius: 12,
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 7,
+  backgroundColor: "#FFFFFF",
+  position: "relative",
+},
+
+locationTypeSelected: {
+  borderColor: "#09120c",
+  backgroundColor: "#F0FDF4",
+},
+
+locationTypeText: {
+  fontSize: 12,
+  fontWeight: "600",
+  color: "#777777",
+},
+
+locationTypeTextSelected: {
+  color: "#0c150f",
+  fontWeight: "700",
+},
+
+locationCheck: {
+  position: "absolute",
+  top: 6,
+  right: 6,
+},
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 20,
@@ -998,7 +1289,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flex: 1,
   },
+disabledDeleteButton: {
+  backgroundColor: "#F5F5F5",
+  opacity: 0.65,
+},
 
+disabledDeleteButtonText: {
+  color: "#999999",
+},
   addressIcon: {
     height: 38,
     width: 38,

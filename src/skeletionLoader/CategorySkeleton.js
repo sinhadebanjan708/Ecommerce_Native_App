@@ -1,229 +1,277 @@
-
-import React, { useEffect, useRef } from "react";
-
+import React, { useEffect, useRef } from 'react';
 import {
-  Animated,
-  StyleSheet,
   View,
-} from "react-native";
+  StyleSheet,
+  Animated,
+  Dimensions,
+  ScrollView,
+} from 'react-native';
 
-const SkeletonBlock = ({ style }) => {
-  const opacity = useRef(new Animated.Value(0.35)).current;
+const { width } = Dimensions.get('window');
+
+// ---------- Shimmer Block (pure RN) ----------
+const Shimmer = ({ style }) => {
+  const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const animation = Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, {
-          toValue: 0.8,
-          duration: 750,
+        Animated.timing(anim, {
+          toValue: 1,
+          duration: 900,
           useNativeDriver: true,
         }),
-        Animated.timing(opacity, {
-          toValue: 0.35,
-          duration: 750,
+        Animated.timing(anim, {
+          toValue: 0,
+          duration: 900,
           useNativeDriver: true,
         }),
       ])
     );
+    loop.start();
+    return () => loop.stop();
+  }, []);
 
-    animation.start();
-
-    return () => animation.stop();
-  }, [opacity]);
+  const opacity = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 0.75],
+  });
 
   return (
-    <Animated.View
-      style={[
-        styles.skeleton,
-        style,
-        { opacity },
-      ]}
-    />
+    <Animated.View style={[styles.shimmerBase, style, { opacity }]} />
   );
 };
 
-export default function CategorySkeleton() {
+// ---------- Reusable Category Block ----------
+function CategoryBlockSkeleton({ showExtraPill = false }) {
   return (
-    <View style={styles.container}>
+    <View style={styles.categoryBlock}>
+      <Shimmer style={styles.categoryImage} />
 
-      {/* Department tabs */}
-      <SkeletonBlock style={styles.departmentSkeleton} />
-
-      {/* Search */}
-      <SkeletonBlock style={styles.searchSkeleton} />
-
-      {/* Section heading */}
-      <View style={styles.headingRow}>
-        <SkeletonBlock style={styles.headingSkeleton} />
-        <SkeletonBlock style={styles.smallLabelSkeleton} />
+      <View style={styles.categoryTitleArea}>
+        <Shimmer style={{ width: 90, height: 12, borderRadius: 4, marginBottom: 6 }} />
+        <Shimmer style={{ width: 130, height: 22, borderRadius: 6 }} />
       </View>
 
-      {/* Category cards */}
-      {[1, 2, 3].map((item) => (
-        <View key={item} style={styles.categoryCard}>
-
-          {/* Category header */}
-          <View style={styles.categoryHeader}>
-            <View style={{ flex: 1 }}>
-              <SkeletonBlock style={styles.categoryTitleSkeleton} />
-              <SkeletonBlock style={styles.categoryCountSkeleton} />
-            </View>
-
-            <SkeletonBlock style={styles.circleSkeleton} />
-          </View>
-
-          {/* Subcategory grid */}
-          <View style={styles.grid}>
-            {[1, 2, 3, 4].map((sub) => (
-              <View key={sub} style={styles.subcategorySkeleton}>
-                <SkeletonBlock style={styles.subcategoryTitleSkeleton} />
-                <SkeletonBlock style={styles.subcategoryDescSkeleton} />
-              </View>
-            ))}
-          </View>
-
-        </View>
-      ))}
-
-      {/* Concierge */}
-      <View style={styles.conciergeSkeleton}>
-        <SkeletonBlock style={styles.conciergeLabelSkeleton} />
-        <SkeletonBlock style={styles.conciergeTitleSkeleton} />
-        <SkeletonBlock style={styles.conciergeTextSkeleton} />
-        <SkeletonBlock style={styles.conciergeButtonSkeleton} />
+      <View style={styles.pillsGrid}>
+        <Shimmer style={styles.pill} />
+        <Shimmer style={styles.pill} />
+        <Shimmer style={styles.pill} />
+        <Shimmer style={styles.pill} />
+        {showExtraPill && <Shimmer style={[styles.pill, { width: '48%' }]} />}
       </View>
-
     </View>
   );
 }
 
+// ---------- Main Skeleton ----------
+export default function CategoriesSkeleton() {
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Shimmer style={styles.headerTitle} />
+        <View style={styles.headerRight}>
+          <Shimmer style={styles.iconCircle} />
+          <Shimmer style={styles.iconCircle} />
+          <Shimmer style={styles.avatar} />
+        </View>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* Women / Men Tabs */}
+        <View style={styles.tabsRow}>
+          <Shimmer style={[styles.tab, { width: 110 }]} />
+          <Shimmer style={[styles.tab, { width: 90, opacity: 0.6 }]} />
+        </View>
+
+        {/* Search Bar */}
+        <Shimmer style={styles.searchBar} />
+
+        {/* Curated Highlights label */}
+        <View style={styles.sectionHeader}>
+          <Shimmer style={{ width: 140, height: 16, borderRadius: 6 }} />
+          <Shimmer style={{ width: 60, height: 14, borderRadius: 6 }} />
+        </View>
+
+        {/* Curated Cards */}
+        <View style={styles.curatedRow}>
+          <Shimmer style={styles.curatedCard} />
+          <Shimmer style={[styles.curatedCard, { width: width * 0.42 }]} />
+        </View>
+
+        {/* Apparel Grid label */}
+        <View style={[styles.sectionHeader, { marginTop: 28 }]}>
+          <Shimmer style={{ width: 120, height: 18, borderRadius: 6 }} />
+          <Shimmer style={{ width: 90, height: 12, borderRadius: 6 }} />
+        </View>
+
+        <CategoryBlockSkeleton />
+        <CategoryBlockSkeleton />
+        <CategoryBlockSkeleton showExtraPill />
+
+        {/* Styling Concierge */}
+        <View style={styles.conciergeCard}>
+          <Shimmer style={{ width: 110, height: 14, borderRadius: 8, marginBottom: 12 }} />
+          <Shimmer style={{ width: '70%', height: 18, borderRadius: 6, marginBottom: 8 }} />
+          <Shimmer style={{ width: '90%', height: 14, borderRadius: 6, marginBottom: 16 }} />
+          <Shimmer style={{ width: 180, height: 36, borderRadius: 20 }} />
+        </View>
+      </ScrollView>
+
+      {/* Bottom Tab Bar */}
+      <View style={styles.tabBar}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <View key={i} style={styles.tabItem}>
+            <Shimmer style={styles.tabIcon} />
+            <Shimmer style={styles.tabLabel} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// ---------- Styles ----------
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 15,
+    flex: 1,
+    backgroundColor: '#FAFAFA',
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 30,
   },
 
-  skeleton: {
-    backgroundColor: "#DCDDE0",
-    borderRadius: 10,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 54,
+    paddingBottom: 12,
+    backgroundColor: '#fff',
+  },
+  headerTitle: {
+    width: 100,
+    height: 20,
+    borderRadius: 6,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
   },
 
-  departmentSkeleton: {
-    height: 48,
-    borderRadius: 30,
-    marginBottom: 18,
-  },
-
-  searchSkeleton: {
-    height: 50,
-    borderRadius: 30,
-    marginBottom: 26,
-  },
-
-  headingRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 17,
-  },
-
-  headingSkeleton: {
-    width: 155,
-    height: 27,
-  },
-
-  smallLabelSkeleton: {
-    width: 90,
-    height: 11,
-  },
-
-  categoryCard: {
-    backgroundColor: "#F0F0F2",
-    borderRadius: 19,
-    padding: 12,
+  tabsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
     marginBottom: 16,
   },
-
-  categoryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 15,
+  tab: {
+    height: 40,
+    borderRadius: 22,
   },
 
-  categoryTitleSkeleton: {
-    height: 20,
-    width: 130,
+  searchBar: {
+    height: 48,
+    borderRadius: 24,
+    marginBottom: 24,
   },
 
-  categoryCountSkeleton: {
-    height: 9,
-    width: 90,
-    marginTop: 9,
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
   },
 
-  circleSkeleton: {
-    width: 36,
-    height: 36,
+  curatedRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  curatedCard: {
+    width: width * 0.55,
+    height: 150,
+    borderRadius: 18,
+  },
+
+  categoryBlock: {
+    marginBottom: 28,
+    backgroundColor: '#fff',
     borderRadius: 20,
+    overflow: 'hidden',
+    paddingBottom: 16,
   },
-
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+  categoryImage: {
+    width: '100%',
+    height: 180,
+  },
+  categoryTitleArea: {
+    position: 'absolute',
+    left: 16,
+    bottom: 100,
+  },
+  pillsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
+    paddingHorizontal: 14,
+    marginTop: 14,
+  },
+  pill: {
+    width: '47%',
+    height: 52,
+    borderRadius: 14,
   },
 
-  subcategorySkeleton: {
-    width: "48%",
-    flexGrow: 1,
-    flexBasis: "45%",
-    height: 82,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 30,
-    padding: 14,
-    justifyContent: "center",
-  },
-
-  subcategoryTitleSkeleton: {
-    height: 14,
-    width: "75%",
-  },
-
-  subcategoryDescSkeleton: {
-    height: 10,
-    width: "90%",
-    marginTop: 12,
-  },
-
-  conciergeSkeleton: {
-    marginTop: 15,
-    backgroundColor: "#E6E2E1",
+  conciergeCard: {
+    backgroundColor: '#fff',
     borderRadius: 20,
-    padding: 22,
+    padding: 20,
+    marginTop: 8,
   },
 
-  conciergeLabelSkeleton: {
-    width: 125,
-    height: 17,
-    borderRadius: 20,
+  tabBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    height: 70,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
+    paddingBottom: 8,
+  },
+  tabItem: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  tabIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+  },
+  tabLabel: {
+    width: 36,
+    height: 8,
+    borderRadius: 4,
   },
 
-  conciergeTitleSkeleton: {
-    width: 190,
-    height: 22,
-    marginTop: 18,
-  },
-
-  conciergeTextSkeleton: {
-    width: "95%",
-    height: 12,
-    marginTop: 12,
-  },
-
-  conciergeButtonSkeleton: {
-    width: 180,
-    height: 36,
-    borderRadius: 25,
-    marginTop: 18,
+  shimmerBase: {
+    backgroundColor: '#E8E8EC',
   },
 });

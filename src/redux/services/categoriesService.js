@@ -1,0 +1,136 @@
+
+import {axiosInstance} from "../../api/http";
+
+import {
+  saveAuthSession,
+  getAuthSession,
+  clearAuthSession,
+} from "../../utils/authStorage";
+
+// Check whether customer exists
+export const fetchByDeptIdBrowse = async (departmentId) => {
+     const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `/departments/${departmentId}/categories`,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+
+// Send login OTP
+// export const sendLoginOTP = async (emailId) => {
+//   const response = await axiosInstance.post(
+//     "/auth/login",
+//     {
+//       email: emailId,
+//     }
+//   );
+
+//   return response.data;
+// };
+
+// Verify login OTP
+// export const addressListService = async () => {
+//   const session = await getAuthSession();
+
+// //   console.log("view all add address", payload);
+
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
+
+//   const response = await axiosInstance.get(
+//     "/customer/addresses/get-address",
+//     {
+//       headers: {
+//         Authorization: `Bearer ${session.accessToken}`,
+//         "Content-Type": "application/json",
+//       },
+//     }
+//   );
+
+//   return response.data;
+// };
+
+// // Restore saved session
+// // export const restoreAuthSession = async () => {
+// //   return await getAuthSession();
+// // };
+
+// // Logout
+// export const addAddressService = async (payload) => {
+//   const session = await getAuthSession();
+
+//   console.log("add new address", payload);
+
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
+
+//   const response = await axiosInstance.post(
+//     "/customer/addresses/add-address",
+//     payload,
+//     {
+//       headers: {
+//         Authorization: `Bearer ${session.accessToken}`,
+//         "Content-Type": "application/json",
+//       },
+//     }
+//   );
+
+//   return response.data;
+// };
+// export const updateAddressListService = async (addressId, payload) => {
+//   const session = await getAuthSession();
+
+//   console.log("add new address", payload);
+
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
+
+//   const response = await axiosInstance.put(
+//     `/customer/addresses/put-address/${addressId}`,
+//     payload,
+//     {
+//       headers: {
+//         Authorization: `Bearer ${session.accessToken}`,
+//         "Content-Type": "application/json",
+//       },
+//     }
+//   );
+
+//   return response.data;
+// };
+// export const deleteAddressService = async (addressId) => {
+//   const session = await getAuthSession();
+
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
+
+//   const response = await axiosInstance.delete(
+//     `/customer/addresses/del-address/${addressId}`,
+//     {
+//       headers: {
+//         Authorization: `Bearer ${session.accessToken}`,
+//       },
+//     }
+//   );
+
+//   return response.data;
+// };
+// deleteAddressService
+// updateAddressListService

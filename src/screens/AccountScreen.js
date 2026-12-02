@@ -121,7 +121,7 @@ const {
 
 const user = session?.user ?? null;
 const addresses = session?.address ?? [];
-const selectedAddress = addresses[0] ?? null;
+const selectedAddress = addresses ?? null;
     const savedAddresses = [
   {
     address_id: 1,
@@ -448,8 +448,8 @@ const handleDeleteAddress = async (id) => {
             </View>
 
             <View>
-              <Text style={styles.infoTitle}>{session?.address[0].city}</Text>
-              <Text style={styles.infoSubtitle}>{session?.address[0].state}</Text>
+              <Text style={styles.infoTitle}>{session?.address?.city}</Text>
+              <Text style={styles.infoSubtitle}>{session?.address?.state}</Text>
             </View>
           </TouchableOpacity>
 
