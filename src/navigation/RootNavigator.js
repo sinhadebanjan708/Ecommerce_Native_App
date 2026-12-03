@@ -9,6 +9,8 @@ import { useSelector } from "react-redux";
 import LoginScreen from "../screens/LoginScreen";
 import SplashScreen from "../screens/SplashScreen";
 import SavedAddressesScreen from "../screens/SavedAddresses";
+import BrowseSubcategoryScreen from "../screens/BrowseSubcategoryScreen";
+import ShopFrontScreen from "../screens/ShopFrontScreen";
 
 import ProtectedTabNavigator from "./ProtectedTabNavigator";
 
@@ -37,6 +39,18 @@ function PrivateNavigator() {
       <Stack.Screen
         name="SavedAddresses"
         component={SavedAddressesScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+
+      <Stack.Screen
+        name="ShopFrontScreen"
+        component={ShopFrontScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+
+       <Stack.Screen
+        name="BrowseSubcategoryScreen"
+        component={BrowseSubcategoryScreen}
         options={{ animation: "slide_from_right" }}
       />
     </Stack.Navigator>

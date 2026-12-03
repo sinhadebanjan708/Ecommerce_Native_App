@@ -29,6 +29,27 @@ export const fetchByDeptIdBrowse = async (departmentId) => {
   return response.data;
 };
 
+export const fetchVaraintBySubcategoryId = async (subcategoryId) => {
+     const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `/customer/products/subcategories/${subcategoryId}/variants`,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+// fetchVaraintBySubcategoryId
 // Send login OTP
 // export const sendLoginOTP = async (emailId) => {
 //   const response = await axiosInstance.post(

@@ -17,6 +17,7 @@ import BrowseScreen from "../screens/CategoriesScreen";
 import WishlistScreen from "../screens/WishlistScreen";
 import CartScreen from "../screens/CartScreen";
 import AccountScreen from "../screens/AccountScreen";
+import ShopFrontScreen from "../screens/ShopFrontScreen";
 
 const Tab = createBottomTabNavigator();
 
@@ -160,7 +161,7 @@ export default function ProtectedTabNavigator() {
     >
       <Tab.Screen
         name="Shop"
-        component={HomeScreen}
+        component={ShopFrontScreen}
         options={{ tabBarLabel: "SHOP" }}
       />
 

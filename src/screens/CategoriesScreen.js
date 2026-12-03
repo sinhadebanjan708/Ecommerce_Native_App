@@ -163,9 +163,11 @@ const getImageUrl = (path) => {
   return `${IMAGE_BASE_URL}/${path}`;
 };
   // ---------- Navigation ----------
-  const handleSubcategoryPress = (subcategory) => {
+  const handleSubcategoryPress =async (subcategory) => {
     if (navigation) {
-      navigation.navigate("ProductListing", {
+        // fetch variant by sub category API
+      await dispatch(actions.fetchProductVariantBySubCategory(subcategory.id))
+      navigation.navigate("BrowseSubcategoryScreen", {
         subcategoryId: subcategory.id,
         subcategoryName: subcategory.subcategoryName,
         slug: subcategory.slug,
@@ -364,27 +366,52 @@ const renderCategory = ({ item }) => {
           <Text style={styles.liveNow}>LIVE NOW</Text>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.highlightsScroll}
-        >
-          <View style={[styles.highlightCard, styles.highlightOne]}>
-            <Text style={styles.highlightTag}>NEW DROPS</Text>
-            <Text style={styles.highlightCardTitle}>Monochrome Fluidity</Text>
-            <Text style={styles.highlightDescription}>
-              Explore runway staples
-            </Text>
-          </View>
+<ScrollView
+  horizontal
+  showsHorizontalScrollIndicator={false}
+  style={styles.highlightsScroll}
+>
+  {/* Card 1 */}
+  <View style={styles.highlightCard}>
+    <Image
+      source={{
+        uri: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=600&q=80",
+      }}
+      style={styles.highlightImage}
+      resizeMode="cover"
+    />
+    {/* dark overlay so text stays readable */}
+    <View style={styles.highlightOverlay} />
 
-          <View style={[styles.highlightCard, styles.highlightTwo]}>
-            <Text style={styles.highlightTag}>CLEARANCE</Text>
-            <Text style={styles.highlightCardTitle}>Archive Vault</Text>
-            <Text style={styles.highlightDescription}>
-              Last chance signature pieces
-            </Text>
-          </View>
-        </ScrollView>
+    <View style={styles.highlightContent}>
+      <Text style={styles.highlightTag}>NEW DROPS</Text>
+      <Text style={styles.highlightCardTitle}>Monochrome Fluidity</Text>
+      <Text style={styles.highlightDescription}>
+        Explore runway staples
+      </Text>
+    </View>
+  </View>
+
+  {/* Card 2 */}
+  <View style={styles.highlightCard}>
+    <Image
+      source={{
+        uri: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=600&q=80",
+      }}
+      style={styles.highlightImage}
+      resizeMode="cover"
+    />
+    <View style={styles.highlightOverlay} />
+
+    <View style={styles.highlightContent}>
+      <Text style={styles.highlightTag}>CLEARANCE</Text>
+      <Text style={styles.highlightCardTitle}>Archive Vault</Text>
+      <Text style={styles.highlightDescription}>
+        Last chance signature pieces
+      </Text>
+    </View>
+  </View>
+</ScrollView>
 
         {/* Section heading */}
         <View style={styles.sectionHeading}>

@@ -1,7 +1,7 @@
 
 import {
   fetchByDeptIdBrowse,
-  addressListService,
+  fetchVaraintBySubcategoryId,
   updateAddressListService,
   setSelectedAddress,
   deleteAddressService,
@@ -9,7 +9,7 @@ import {
 
 import {
   storeDepartmentList,
-  checkUserAvailable,
+  storeProductVariantSubcat,
   logout,
   restoreSessionSuccess,
   storeEmailId,
@@ -28,6 +28,32 @@ export const fetchBrowserByDeptId = (deptId) => async (dispatch) => {
     const response = await fetchByDeptIdBrowse(deptId);
     console.log('akdam karak__',response)
     dispatch(storeDepartmentList(response.data))
+
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
+
+export const fetchProductVariantBySubCategory = (subcategoryId) => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await fetchVaraintBySubcategoryId(subcategoryId);
+    console.log('akdam karak__',response)
+    dispatch(storeProductVariantSubcat(response.data))
 
     return {
       success: true,

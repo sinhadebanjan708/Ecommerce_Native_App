@@ -14,7 +14,7 @@ const initialState = {
   departmentList: [],
   permissions: [],
   menus: [],
-
+  productVariantBySubCat:[],
   isAuthenticated: false,
   isBootstrapping: true,
 
@@ -82,12 +82,14 @@ const categorySlice = createSlice({
       state.departmentList = action.payload;
       state.loading = false;
     },
-
+    storeProductVariantSubcat: (state, action) =>{
+       state.productVariantBySubCat = action.payload?.variants
+    }
   },
 });
 
 export const {
- storeDepartmentList
+ storeDepartmentList,storeProductVariantSubcat
 } = categorySlice.actions;
 
 export default categorySlice.reducer;
