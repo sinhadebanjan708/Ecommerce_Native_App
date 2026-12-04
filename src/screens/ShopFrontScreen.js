@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState,useRef ,useEffect} from 'react';
 import {
+      Dimensions,
+       Animated,
   FlatList,
   Image,
   Pressable,
@@ -9,11 +11,13 @@ import {
   Text,
   TextInput,
   View,
+ ImageBackground,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import ShopFrontSkeleton from '../skeletionLoader/ShopFrontSkeleton';
 import { colors, GRID_GAP, layout, PAD } from '../data/theme';
+import { ActivityIndicator } from "react-native";
 import {
   AVATAR,
   CATEGORIES,
@@ -23,23 +27,53 @@ import {
   TABS,
   TRENDING,
 } from '../data/data';
-
+import * as actions from "../redux/actions"
+import { useDispatch , useSelector} from 'react-redux';
 const { lookbookW, lookbookH, tileW, tileH, designerSize, tabBarH } = layout;
-
+const IMAGE_BASE_URL = "https://placard-riverbank-paternity.ngrok-free.dev/api/ecommerce";
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 /* ------------------------------------------------------------------ */
 /* small pieces                                                         */
 /* ------------------------------------------------------------------ */
+const getImageUrl = (path) => {
+  if (typeof path !== "string" || !path.trim()) {
+    return null;
+  }
 
+  if (path.startsWith("http")) {
+    return path;
+  }
+
+  return `${IMAGE_BASE_URL}/${path.replace(/^\/+/, "")}`;
+};
 /** Bottom fade for text over photos, built from stacked bands (no gradient dependency). */
-function Scrim({ height = 150, steps = 24, maxOpacity = 0.6 }) {
+function Scrim({
+  height = 110,
+  steps = 24,
+  maxOpacity = 0.3,
+}) {
   return (
-    <View pointerEvents="none" style={[styles.scrim, { height }]}>
+    <View
+      pointerEvents="none"
+      style={[
+        styles.scrim,
+        {
+          height,
+          bottom: 0,
+        },
+      ]}
+    >
       {Array.from({ length: steps }).map((_, i) => (
         <View
           key={i}
           style={{
             flex: 1,
-            backgroundColor: `rgba(0,0,0,${(maxOpacity * Math.pow((i + 1) / steps, 1.6)).toFixed(3)})`,
+            backgroundColor: `rgba(0,0,0,${
+              (
+                maxOpacity *
+                Math.pow((i + 1) / steps, 1.6)
+              ).toFixed(3)
+            })`,
           }}
         />
       ))}
@@ -101,17 +135,21 @@ function TrendingRow() {
 }
 
 function Segmented({ value, onChange }) {
+ const dispatch = useDispatch();
   return (
     <View style={styles.segment}>
-      {GENDER_TABS.map((label) => {
-        const active = label === value;
+      {GENDER_TABS?.map((label) => {
+        const active = label.id === value;
         return (
           <Pressable
-            key={label}
-            onPress={() => onChange(label)}
+            key={label.id}
+            onPress={() => {
+                onChange(label.id)
+                dispatch(actions.fetchBrowserByDeptId(label.id))
+            }}
             style={[styles.segmentItem, active && styles.segmentItemActive]}
           >
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{label}</Text>
+            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{label.name}</Text>
           </Pressable>
         );
       })}
@@ -131,32 +169,142 @@ function SectionHeader({ eyebrow, title, eyebrowColor, right }) {
   );
 }
 
-function LookbookCard({ item, onPress }) {
+function LookbookCarousel({ data }) {
+  const flatListRef = useRef(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const timerRef = useRef(null);
+
+  const scrollX = useRef(new Animated.Value(0)).current;
+
+  const CARD_WIDTH = lookbookW;
+  const GAP = 24;
+  const ITEM_WIDTH = CARD_WIDTH + GAP;
+
+  const goToNext = () => {
+    if (!data?.length || data.length <= 1) return;
+
+    const nextIndex = (activeIndex + 1) % data.length;
+
+    flatListRef.current?.scrollToOffset({
+      offset: nextIndex * ITEM_WIDTH,
+      animated: true,
+    });
+
+    setActiveIndex(nextIndex);
+  };
+
+  useEffect(() => {
+    if (!data || data.length <= 1) return;
+
+    timerRef.current = setInterval(() => {
+      goToNext();
+    }, 4000);
+
+    return () => clearInterval(timerRef.current);
+  }, [activeIndex, data?.length]);
+
+  const handleScroll = Animated.event(
+    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+    { useNativeDriver: true }
+  );
+
+  const handleMomentumEnd = (event) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const index = Math.round(offsetX / ITEM_WIDTH);
+
+    setActiveIndex(Math.max(0, Math.min(index, data.length - 1)));
+  };
+
   return (
-    <Pressable onPress={() => onPress?.(item)} style={{ width: lookbookW, height: lookbookH }}>
-      <Image source={item.image} style={StyleSheet.absoluteFill} resizeMode="cover" />
+    <View>
+      <Animated.FlatList
+        ref={flatListRef}
+        data={data}
+        horizontal
+        keyExtractor={(item, index) =>
+          item.id?.toString() || index.toString()
+        }
+        renderItem={({ item }) => (
+          <View style={{ marginRight: GAP,padding:6 }}>
+            <LookbookCard item={item} />
+          </View>
+        )}
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={ITEM_WIDTH}
+        decelerationRate="fast"
+        onScroll={handleScroll}
+        onMomentumScrollEnd={handleMomentumEnd}
+        scrollEventThrottle={16}
+        getItemLayout={(_, index) => ({
+          length: ITEM_WIDTH,
+          offset: ITEM_WIDTH * index,
+          index,
+        })}
+      />
+    </View>
+  );
+}
+function LookbookCard({ item }) {
+  return (
+    <ImageBackground
+      source={item.image}
+      style={{
+        width: lookbookW,
+        height: lookbookH,
+        overflow: "hidden",
+        borderRadius: 18,
+      }}
+      resizeMode="cover"
+    >
       <Scrim />
+
       <View style={styles.lookTag}>
-        <Text style={styles.lookTagText}>{item.tag}</Text>
+        <Text style={styles.lookTagText}>
+          {item.tag}
+        </Text>
       </View>
+
       <View style={styles.lookFooter}>
-        <Text style={styles.lookCount}>{item.count}</Text>
+        <Text style={styles.lookCount}>
+          {item.count}
+        </Text>
+
         <Text style={styles.lookTitle} numberOfLines={1}>
           {item.title}
         </Text>
       </View>
-    </Pressable>
+    </ImageBackground>
   );
 }
+// function LookbookCard({ item, onPress }) {
+//   return (
+//     <Pressable onPress={() => onPress?.(item)} style={{ width: lookbookW, height: lookbookH }}>
+//       <Image source={item.image} style={StyleSheet.absoluteFill} resizeMode="cover" />
+//       <Scrim />
+//       <View style={styles.lookTag}>
+//         <Text style={styles.lookTagText}>{item.tag}</Text>
+//       </View>
+//       <View style={styles.lookFooter}>
+//         <Text style={styles.lookCount}>{item.count}</Text>
+//         <Text style={styles.lookTitle} numberOfLines={1}>
+//           {item.title}12
+//         </Text>
+//       </View>
+//     </Pressable>
+//   );
+// }
 
 function Designers() {
+    const productList = useSelector(
+      (state) => state.category.allProductList
+    );
   return (
     <View style={styles.designersRow}>
-      {DESIGNERS.map((d) => (
+      {productList?.map((d) => (
         <Pressable key={d.id} style={styles.designer}>
-          <Image source={d.logo} style={styles.designerLogo} resizeMode="cover" />
+          <Image source={{uri: getImageUrl(d.image)}} style={styles.designerLogo} resizeMode="cover" />
           <Text style={styles.designerName} numberOfLines={1}>
-            {d.name}
+            {d.productName}
           </Text>
         </Pressable>
       ))}
@@ -164,20 +312,122 @@ function Designers() {
   );
 }
 
-function CategoryTile({ item, onPress }) {
+// function CategoryTile({ item, onPress, navigation }) {
+//   const dispatch = useDispatch();
+
+//   const imageUrl = getImageUrl(item.image);
+
+//   const handleCategoryPress = () => {
+//     onPress?.(item);
+
+//     dispatch(
+//       actions.fetchAllProductVariantByCategoryId(item.id)
+//     );
+
+//     navigation.getParent()?.navigate("Browse", {
+//       screen: "BrowseSubcategoryScreen",
+//       params: {
+//         categoryId: item.id,
+//         categoryName: item.categoryName,
+//       },
+//     });
+//   };
+
+//   return (
+//     <Pressable
+//       onPress={handleCategoryPress}
+//       style={{ width: tileW }}
+//     >
+//       <View style={{ width: tileW, height: tileH }}>
+//         <Image
+//           source={{ uri: imageUrl }}
+//           style={StyleSheet.absoluteFill}
+//           resizeMode="cover"
+//         />
+
+//         <View style={styles.countBadge}>
+//           <Text style={styles.countBadgeText}>
+//             {item.subcategories?.length}
+//           </Text>
+//         </View>
+//       </View>
+
+//       <Text style={styles.tileTitle} numberOfLines={1}>
+//         {item.categoryName}
+//       </Text>
+
+//       <Text style={styles.tileSub} numberOfLines={1}>
+//         {item.slug}
+//       </Text>
+//     </Pressable>
+//   );
+// }
+
+
+function CategoryTile({ item, onPress, navigation }) {
+  const dispatch = useDispatch();
+  const [isLoading, setIsLoading] = useState(false);
+
+  const imageUrl = getImageUrl(item.image);
+
+  const handleCategoryPress = async () => {
+    if (isLoading) return;
+
+    try {
+      setIsLoading(true);
+
+      // 1. Fetch category product variants and wait for completion
+      await dispatch(
+        actions.fetchAllProductVariantByCategoryId(item.id)
+      );
+
+      // 2. Call your existing callback
+      onPress?.(item);
+
+      // 3. Navigate only after successful API response
+    navigation.navigate("BrowseSubcategoryScreen", {
+    categoryId: item.id,
+    categoryName: item.categoryName,
+    });
+    } catch (error) {
+      console.log("Failed to fetch category variants:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <Pressable onPress={() => onPress?.(item)} style={{ width: tileW }}>
+    <Pressable
+      onPress={handleCategoryPress}
+      disabled={isLoading}
+      style={{ width: tileW, opacity: isLoading ? 0.6 : 1 }}
+    >
       <View style={{ width: tileW, height: tileH }}>
-        <Image source={item.image} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <Image
+          source={{ uri: imageUrl }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
+
         <View style={styles.countBadge}>
-          <Text style={styles.countBadgeText}>{item.count}</Text>
+          <Text style={styles.countBadgeText}>
+            {item.subcategories?.length}
+          </Text>
         </View>
+
+        {isLoading && (
+          <View style={styles.loadingOverlay}>
+            <ActivityIndicator size="large" color="#FFFFFF" />
+          </View>
+        )}
       </View>
+
       <Text style={styles.tileTitle} numberOfLines={1}>
-        {item.title}
+        {item.categoryName}
       </Text>
+
       <Text style={styles.tileSub} numberOfLines={1}>
-        {item.subtitle}
+        {item.slug}
       </Text>
     </Pressable>
   );
@@ -234,14 +484,34 @@ function TabBar({ active = 'browse', onChange }) {
 /* ------------------------------------------------------------------ */
 
 export default function ShopFrontScreen({
+  navigation,
   loading = false,
   onCategoryPress,
   onLookbookPress,
   onTabChange,
 }) {
-  const [gender, setGender] = useState('Women');
+   const dispatch = useDispatch()
+    const departmentCategoryList = useSelector(
+      (state) => state.category.departmentList
+    );
+     const productList = useSelector(
+      (state) => state.category.allProductList
+    );
+  const [gender, setGender] = useState(1);
   const insets = useSafeAreaInsets();
   const bottomSpace = tabBarH + insets.bottom;
+    console.log('all product list__', productList,departmentCategoryList)
+
+  React.useEffect(() => {
+     dispatch(actions.fetchAllProducts())
+  }, [dispatch])
+
+  React.useEffect(() => {
+    if(gender){
+        dispatch(actions.fetchBrowserByDeptId(gender))
+    }
+  }, [gender])
+  
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -274,16 +544,21 @@ export default function ShopFrontScreen({
                 right={<Text style={styles.link}>View All</Text>}
               />
             </View>
-            <FlatList
-              horizontal
-              data={LOOKBOOKS}
-              keyExtractor={(i) => i.id}
-              showsHorizontalScrollIndicator={false}
-              ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
-              renderItem={({ item }) => <LookbookCard item={item} onPress={onLookbookPress} />}
-              style={{ marginTop: 12, flexGrow: 0 }}
-            />
-
+            {/* <FlatList
+            horizontal
+            data={LOOKBOOKS}
+            keyExtractor={(item) => String(item.id)}
+            showsHorizontalScrollIndicator={false}
+            ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+            renderItem={({ item }) => (
+                <LookbookCard item={item} />
+            )}
+            style={{ marginTop: 12, flexGrow: 0 }}
+            contentContainerStyle={{ paddingHorizontal: PAD }}
+            snapToInterval={lookbookW + 12}
+            decelerationRate="fast"
+            /> */}
+            <LookbookCarousel data={LOOKBOOKS} />
             {/* Atelier Designers */}
             <View style={[styles.px, styles.designersHeader]}>
               <Text style={styles.sectionTitle}>Atelier Designers</Text>
@@ -306,8 +581,8 @@ export default function ShopFrontScreen({
               />
             </View>
             <View style={[styles.px, styles.grid]}>
-              {CATEGORIES.map((c) => (
-                <CategoryTile key={c.id} item={c} onPress={onCategoryPress} />
+              {departmentCategoryList && departmentCategoryList?.map((c) => (
+                <CategoryTile key={c.id} item={c}  navigation={navigation} onPress={onCategoryPress} />
               ))}
             </View>
 
@@ -328,7 +603,12 @@ export default function ShopFrontScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   px: { paddingHorizontal: PAD },
-
+loadingOverlay: {
+  ...StyleSheet.absoluteFillObject,
+  backgroundColor: "rgba(0,0,0,0.4)",
+  alignItems: "center",
+  justifyContent: "center",
+},
   // header
   header: {
     height: 56,

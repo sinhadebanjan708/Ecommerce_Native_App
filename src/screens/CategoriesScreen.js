@@ -157,10 +157,17 @@ export default function CategoriesScreen({ navigation }) {
       setExpandedCategory(filteredCategories[0].id);
     }
   }, [search, filteredCategories]);
+  
 const getImageUrl = (path) => {
-  if (!path) return null;
-  if (path.startsWith("http")) return path;
-  return `${IMAGE_BASE_URL}/${path}`;
+  if (typeof path !== "string" || !path.trim()) {
+    return null;
+  }
+
+  if (path.startsWith("http")) {
+    return path;
+  }
+
+  return `${IMAGE_BASE_URL}/${path.replace(/^\/+/, "")}`;
 };
   // ---------- Navigation ----------
   const handleSubcategoryPress =async (subcategory) => {
@@ -374,9 +381,7 @@ const renderCategory = ({ item }) => {
   {/* Card 1 */}
   <View style={styles.highlightCard}>
     <Image
-      source={{
-        uri: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=600&q=80",
-      }}
+    source={require("../../assets/pop_2.jpeg")}
       style={styles.highlightImage}
       resizeMode="cover"
     />
@@ -395,9 +400,7 @@ const renderCategory = ({ item }) => {
   {/* Card 2 */}
   <View style={styles.highlightCard}>
     <Image
-      source={{
-        uri: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=600&q=80",
-      }}
+      source={require("../../assets/pop_1.jpeg")}
       style={styles.highlightImage}
       resizeMode="cover"
     />

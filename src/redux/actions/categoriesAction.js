@@ -2,16 +2,16 @@
 import {
   fetchByDeptIdBrowse,
   fetchVaraintBySubcategoryId,
-  updateAddressListService,
-  setSelectedAddress,
+  fetchallProducts,
+  fetchallProductVariantsBycatId,
   deleteAddressService,
 } from "../services/categoriesService";
 
 import {
   storeDepartmentList,
   storeProductVariantSubcat,
-  logout,
-  restoreSessionSuccess,
+  storeAllProducts,
+  storeAllProductVariantsByCat,
   storeEmailId,
 } from "../slices/categoriesSlice";
 
@@ -21,6 +21,57 @@ import {
 } from "../slices/globalSlice";
 
 // Send OTP
+export const fetchAllProducts = () => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await fetchallProducts();
+    console.log('akdam karak__',response)
+    dispatch(storeAllProducts(response.data))
+
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
+export const fetchAllProductVariantByCategoryId = (categoryId) => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await fetchallProductVariantsBycatId(categoryId);
+    console.log('akdam karak prod variants__',response)
+    dispatch(storeAllProductVariantsByCat(response.data))
+
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
+
 export const fetchBrowserByDeptId = (deptId) => async (dispatch) => {
   try {
     //   dispatch(storeEmailId(payload));

@@ -17,7 +17,7 @@ const initialState = {
   productVariantBySubCat:[],
   isAuthenticated: false,
   isBootstrapping: true,
-
+  allProductVariantsList:[],
   status: "idle",
   loading: false,
   error: null,
@@ -84,12 +84,18 @@ const categorySlice = createSlice({
     },
     storeProductVariantSubcat: (state, action) =>{
        state.productVariantBySubCat = action.payload?.variants
-    }
+    },
+    storeAllProducts: (state,action)=>{
+        state.allProductList = action.payload.products
+    },
+    storeAllProductVariantsByCat: (state,action)=>{
+        state.allProductVariantsList = action.payload?.variants
+    },
   },
 });
 
 export const {
- storeDepartmentList,storeProductVariantSubcat
+ storeDepartmentList,storeProductVariantSubcat,storeAllProducts,storeAllProductVariantsByCat
 } = categorySlice.actions;
 
 export default categorySlice.reducer;

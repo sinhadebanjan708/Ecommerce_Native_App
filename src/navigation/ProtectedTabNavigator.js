@@ -1,30 +1,38 @@
-
-import React, { useRef, useEffect, useState  } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
   Animated,
-  useWindowDimensions,
 } from "react-native";
 
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import {
+  createBottomTabNavigator,
+} from "@react-navigation/bottom-tabs";
+
+import {
+  createNativeStackNavigator,
+} from "@react-navigation/native-stack";
+
 import { Ionicons } from "@expo/vector-icons";
 
 import HomeScreen from "../screens/HomeScreen";
 import BrowseScreen from "../screens/CategoriesScreen";
+import BrowseSubcategoryScreen from "../screens/BrowseSubcategoryScreen";
 import WishlistScreen from "../screens/WishlistScreen";
 import CartScreen from "../screens/CartScreen";
 import AccountScreen from "../screens/AccountScreen";
+
+import SavedAddressesScreen from "../screens/SavedAddresses";
 import ShopFrontScreen from "../screens/ShopFrontScreen";
 
 const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
 
 const TAB_COUNT = 5;
 const INDICATOR_WIDTH = 46;
 
-// Custom animated bottom navigation
 function AnimatedTabBar({ state, descriptors, navigation }) {
 const [barWidth, setBarWidth] = useState(0);
 
@@ -32,16 +40,6 @@ const tabWidth = barWidth / TAB_COUNT;
 
 const translateX = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    Animated.spring(translateX, {
-      toValue:
-        state.index * tabWidth +
-        (tabWidth - INDICATOR_WIDTH) / 2,
-      useNativeDriver: true,
-      tension: 100,
-      friction: 12,
-    }).start();
-  }, [state.index, tabWidth]);
 
 useEffect(() => {
   if (!barWidth) return;
@@ -149,6 +147,68 @@ useEffect(() => {
     </View>
   );
 }
+// Browse stack
+function BrowseStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="BrowseHome"
+        component={BrowseScreen}
+      />
+
+      <Stack.Screen
+        name="BrowseSubcategoryScreen"
+        component={BrowseSubcategoryScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+// Shop stack
+function ShopStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="ShopHome"
+        component={ShopFrontScreen}
+      />
+
+      <Stack.Screen
+        name="ShopFrontScreen"
+        component={ShopFrontScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+
+
+    <Stack.Screen
+      name="BrowseSubcategoryScreen"
+      component={BrowseSubcategoryScreen}
+    />
+    </Stack.Navigator>
+  );
+}
+
+// Account stack
+function AccountStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="AccountHome"
+        component={AccountScreen}
+      />
+
+      <Stack.Screen
+        name="SavedAddresses"
+        component={SavedAddressesScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+// Your existing AnimatedTabBar goes here.
+// Keep its implementation unchanged.
 
 export default function ProtectedTabNavigator() {
   return (
@@ -161,13 +221,13 @@ export default function ProtectedTabNavigator() {
     >
       <Tab.Screen
         name="Shop"
-        component={ShopFrontScreen}
+        component={ShopStack}
         options={{ tabBarLabel: "SHOP" }}
       />
 
       <Tab.Screen
         name="Browse"
-        component={BrowseScreen}
+        component={BrowseStack}
         options={{ tabBarLabel: "BROWSE" }}
       />
 
@@ -191,7 +251,7 @@ export default function ProtectedTabNavigator() {
 
       <Tab.Screen
         name="Account"
-        component={AccountScreen}
+        component={AccountStack}
         options={{ tabBarLabel: "ACCOUNT" }}
       />
     </Tab.Navigator>

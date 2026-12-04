@@ -23,7 +23,7 @@ import { useSelector } from "react-redux";
 // ======================================================
 
 // Change this IP if your backend runs on another machine.
-const API_BASE_URL = "http://192.168.1.4:5000/api/ecommerce";
+const API_BASE_URL = "https://placard-riverbank-paternity.ngrok-free.dev/api/ecommerce";
 
 const { width } = Dimensions.get("window");
 
@@ -203,11 +203,16 @@ const extractVariants = (response) => {
 
 const BrowseSubcategoryScreen = ({ route, navigation }) => {
 
-  const {
-    subcategoryId,
-    subcategoryName,
-    slug,
-  } = route.params ?? {};
+ const {
+  categoryId,
+  categoryName,
+  subcategoryId,
+  subcategoryName,
+  slug,
+} = route.params ?? {};
+
+const collectionTitle =
+  categoryName || subcategoryName || "All Products";
 
 
   // ====================================================
@@ -217,7 +222,10 @@ const BrowseSubcategoryScreen = ({ route, navigation }) => {
   const productVariantBySubCat = useSelector(
     (state) => state.category.productVariantBySubCat
   );
-
+  const productVariantByCat = useSelector(
+    (state) => state.category.allProductVariantsList
+  );
+// allProductVariantsList
 
   // ====================================================
   // LOCAL STATES
@@ -240,13 +248,33 @@ const BrowseSubcategoryScreen = ({ route, navigation }) => {
   // EXTRACT VARIANTS
   // ====================================================
 
-  const variants = useMemo(() => {
+//   const variants = useMemo(() => {
+//     if(productVariantBySubCat && productVariantBySubCat.length > 0){
+//         return extractVariants(productVariantBySubCat);
+//     }else if(productVariantByCat && productVariantByCat.length > 0 ){
+//         return extractVariants(productVariantByCat);
+//     }
 
+//   }, [productVariantBySubCat, productVariantByCat]);
+const variants = useMemo(() => {
+  if (
+    productVariantBySubCat?.length > 0
+  ) {
     return extractVariants(productVariantBySubCat);
+  }
 
-  }, [productVariantBySubCat]);
+  if (
+    productVariantByCat?.length > 0
+  ) {
+    return extractVariants(productVariantByCat);
+  }
+
+  return [];
+}, [productVariantBySubCat, productVariantByCat]);
 
   console.log('all varinats_',variants)
+  console.log('all varinats by cat_',productVariantByCat)
+
   // ====================================================
   // GROUP VARIANTS BY PRODUCT
   // ====================================================
@@ -626,7 +654,7 @@ const selectColor = useCallback((product, color) => {
     const imageKey = String(selectedVariant?.id || "");
 
     const imageFailed = failedImages[imageKey];
-
+    console.log('sonia tu jania tu__',imageUri)
 
     return (
 
@@ -639,7 +667,7 @@ const selectColor = useCallback((product, color) => {
         <View style={styles.imageContainer}>
 
           {imageUri && !imageFailed ? (
-
+            <>
             <Image
               key={imageKey}
               source={{ uri: imageUri }}
@@ -654,7 +682,7 @@ const selectColor = useCallback((product, color) => {
 
               }}
             />
-
+              </>
           ) : (
 
             renderImagePlaceholder(item.selectedColor)

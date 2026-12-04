@@ -49,6 +49,48 @@ export const fetchVaraintBySubcategoryId = async (subcategoryId) => {
 
   return response.data;
 };
+export const fetchallProducts = async () => {
+     const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `/products`,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+export const fetchallProductVariantsBycatId = async (categoryId) => {
+     const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `customer/products/categories/${categoryId}/variants`,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+// fetchallProductVariantsBycatId
+// fetchallProducts
 // fetchVaraintBySubcategoryId
 // Send login OTP
 // export const sendLoginOTP = async (emailId) => {

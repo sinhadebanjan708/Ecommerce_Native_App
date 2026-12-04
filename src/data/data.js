@@ -6,12 +6,12 @@ export const AVATAR = { uri: 'https://i.pravatar.cc/120?img=47' };
 
 export const TRENDING = ['Raw Denim', 'Oversized Trench', 'Linen Shirts', 'Wide Leg'];
 
-export const GENDER_TABS = ['Women', 'Men', 'Atelier Edition'];
+export const GENDER_TABS = [{id:2,name:'Women'}, {id:1,name:'Men'},{id:3,name:'Kids'}];
 
 export const LOOKBOOKS = [
-  { id: 'l1', tag: 'SS25 RUNWAY', count: '24 LOOKS', title: 'Architectural Silhouettes', image: img('trench-look', 700, 880) },
-  { id: 'l2', tag: 'CAPSULE', count: '16 STYLES', title: 'The Heavyweights', image: img('heavyweight', 700, 880) },
-  { id: 'l3', tag: 'ARCHIVE', count: '12 LOOKS', title: 'Quiet Tailoring', image: img('quiet-tailoring', 700, 880) },
+  { id: 'l1', tag: 'SS25 RUNWAY', count: '24 LOOKS', title: 'Architectural Silhouettes', image: require("../../assets/pop.jpg") },
+  { id: 'l2', tag: 'CAPSULE', count: '16 STYLES', title: 'The Heavyweights', image: require("../../assets/pop_3.jpeg") },
+  { id: 'l3', tag: 'ARCHIVE', count: '12 LOOKS', title: 'Quiet Tailoring', image: require("../../assets/pop_5.jpg") },
 ];
 
 export const DESIGNERS = [
