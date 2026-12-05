@@ -23,7 +23,7 @@ import * as SplashScreen from "expo-splash-screen";
 import AppLoader from "./src/skeletionLoader/AppLoader";
 import { store } from "./src/redux/store";
 import { bootstrapAuth } from "./src/redux/actions/authAction";
-
+import GlobalSnackbar from "./src/utils/GlobalSnackbar"
 import RootNavigator from "./src/navigation/RootNavigator";
 import AppAlert from "./src/utils/AppAlert";
 
@@ -37,7 +37,15 @@ function AppContent() {
     dispatch(bootstrapAuth());
   }, [dispatch]);
 
-  return <><RootNavigator /><AppLoader /><AppAlert/></>;
+  return  <>
+      {/* Navigation */}
+      <RootNavigator />
+
+      {/* Global Components */}
+      <AppLoader />
+      <AppAlert />
+      <GlobalSnackbar />
+    </>;
 }
 
 export default function App() {

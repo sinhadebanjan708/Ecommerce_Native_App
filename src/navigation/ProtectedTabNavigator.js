@@ -20,13 +20,12 @@ import { Ionicons } from "@expo/vector-icons";
 import HomeScreen from "../screens/HomeScreen";
 import BrowseScreen from "../screens/CategoriesScreen";
 import BrowseSubcategoryScreen from "../screens/BrowseSubcategoryScreen";
-import WishlistScreen from "../screens/WishlistScreen";
 import CartScreen from "../screens/CartScreen";
 import AccountScreen from "../screens/AccountScreen";
-
+import ProductVariantScreen from "../screens/ProductVariantScreen";
 import SavedAddressesScreen from "../screens/SavedAddresses";
 import ShopFrontScreen from "../screens/ShopFrontScreen";
-
+import WishlistScreen from "../screens/WishlistScreen";
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
@@ -184,6 +183,15 @@ function ShopStack() {
     <Stack.Screen
       name="BrowseSubcategoryScreen"
       component={BrowseSubcategoryScreen}
+    />
+
+    <Stack.Screen
+      name="ProductVariantScreen"
+      component={ProductVariantScreen}
+      options={{
+        headerShown: false,
+        animation: "slide_from_right"
+      }}
     />
     </Stack.Navigator>
   );

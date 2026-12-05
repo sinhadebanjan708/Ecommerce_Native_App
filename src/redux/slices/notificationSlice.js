@@ -39,7 +39,27 @@ const notificationSlice = createSlice({
       state.cancelColor = action.payload?.cancelColor ?? "#F5F5F5";
       state.confirmColor = action.payload?.confirmColor ?? "#DC2626";
     },
+    globalSnackOpen: (state, action) => {
+      state.visibleSnack = true; // IMPORTANT
 
+      state.title = action.payload?.title ?? "Success";
+      state.message = action.payload?.message ?? "";
+      state.type = action.payload?.type ?? "success";
+
+      state.showButton = action.payload?.showButton ?? true;
+      state.autoClose = action.payload?.autoClose ?? false;
+      state.duration = action.payload?.duration ?? 2000;
+    },
+
+    globalSnackClose: (state) => {
+      state.visibleSnack = false;
+      state.message = "";
+      state.title = "Success";
+      state.type = "success";
+      state.showButton = true;
+      state.autoClose = false;
+      state.duration = 2000;
+    },
     globalAlertClose: (state) => {
       state.visible = false;
       state.mode = "alert";
@@ -50,6 +70,8 @@ const notificationSlice = createSlice({
 export const {
   globalAlertOpen,
   globalAlertClose,
+  globalSnackOpen,
+  globalSnackClose
 } = notificationSlice.actions;
 
 export default notificationSlice.reducer;

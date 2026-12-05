@@ -58,8 +58,8 @@ const {
   confirmText,
   cancelColor,
   confirmColor,
-    showButton,
-     autoClose,
+  showButton,
+  autoClose,
   duration,
 } = useSelector((state) => state.notification);
 

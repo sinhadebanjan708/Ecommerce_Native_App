@@ -89,6 +89,28 @@ export const fetchallProductVariantsBycatId = async (categoryId) => {
 
   return response.data;
 };
+
+export const fetchVaraintByProductIdVariantId = async (productId,variantId) => {
+     const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `/admin/products/${productId}/variants/${variantId}`,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+// fetchVaraintByProductIdVariantId
 // fetchallProductVariantsBycatId
 // fetchallProducts
 // fetchVaraintBySubcategoryId

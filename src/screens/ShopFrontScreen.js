@@ -500,7 +500,7 @@ export default function ShopFrontScreen({
   const [gender, setGender] = useState(1);
   const insets = useSafeAreaInsets();
   const bottomSpace = tabBarH + insets.bottom;
-    console.log('all product list__', productList,departmentCategoryList)
+  console.log('all product list__', productList,departmentCategoryList)
 
   React.useEffect(() => {
      dispatch(actions.fetchAllProducts())

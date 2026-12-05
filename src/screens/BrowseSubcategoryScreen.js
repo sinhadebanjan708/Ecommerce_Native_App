@@ -12,6 +12,8 @@ import {
   StatusBar,
   Alert,
   Dimensions,
+   Pressable,
+  ActivityIndicator,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -230,7 +232,7 @@ const collectionTitle =
   // ====================================================
   // LOCAL STATES
   // ====================================================
-
+  const [openingVariantId, setOpeningVariantId] = useState(null);
   const [wishlist, setWishlist] = useState([]);
 
   const [selectedColors, setSelectedColors] = useState({});
@@ -243,7 +245,7 @@ const collectionTitle =
 
   const [filterCount] = useState(0);
 
-
+  console.log('selected size__',selectedSizes)
   // ====================================================
   // EXTRACT VARIANTS
   // ====================================================
@@ -631,6 +633,26 @@ const selectColor = useCallback((product, color) => {
   // ====================================================
   // RENDER PRODUCT CARD
   // ====================================================
+  const handleProductImagePress = (item) => {
+  const selectedVariant = item.selectedVariant;
+
+  const productId =
+    selectedVariant?.productId ??
+    selectedVariant?.product_id ??
+    item.id;
+
+  const variantId = selectedVariant?.id;
+
+  if (!productId || !variantId) {
+    console.log("Product or variant ID is missing");
+    return;
+  }
+
+  navigation.navigate("ProductVariantScreen", {
+    productId,
+    variantId,
+  });
+};
 
   const renderProduct = ({ item }) => {
 
@@ -665,8 +687,28 @@ const selectColor = useCallback((product, color) => {
         {/* ====================================== */}
 
         <View style={styles.imageContainer}>
-
-          {imageUri && !imageFailed ? (
+            <Pressable
+            style={styles.imagePressable}
+            onPress={() => handleProductImagePress(item)}
+            >
+                {imageUri && !imageFailed ? (
+                <Image
+                    key={imageKey}
+                    source={{ uri: imageUri }}
+                    style={styles.productImage}
+                    resizeMode="cover"
+                    onError={() => {
+                    setFailedImages((previous) => ({
+                        ...previous,
+                        [imageKey]: true,
+                    }));
+                    }}
+                />
+                ) : (
+                renderImagePlaceholder(item.selectedColor)
+                )}
+            </Pressable>
+          {/* {imageUri && !imageFailed ? (
             <>
             <Image
               key={imageKey}
@@ -687,7 +729,7 @@ const selectColor = useCallback((product, color) => {
 
             renderImagePlaceholder(item.selectedColor)
 
-          )}
+          )} */}
 
 
           {/* SELLER TYPE */}
@@ -1035,7 +1077,7 @@ const selectColor = useCallback((product, color) => {
 
         data={sortedProducts}
 
-         keyExtractor={(item) => `product-${item.id}`}
+        keyExtractor={(item) => `product-${item.id}`}
 
         renderItem={renderProduct}
 
@@ -1046,11 +1088,6 @@ const selectColor = useCallback((product, color) => {
         showsVerticalScrollIndicator={false}
 
         contentContainerStyle={styles.listContent}
-
-
-        // ============================================
-        // EMPTY STATE
-        // ============================================
 
         ListEmptyComponent={
 
@@ -1073,11 +1110,6 @@ const selectColor = useCallback((product, color) => {
           </View>
 
         }
-
-
-        // ============================================
-        // HEADER
-        // ============================================
 
         ListHeaderComponent={
 

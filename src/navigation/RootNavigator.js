@@ -8,7 +8,6 @@ import { useSelector } from "react-redux";
 
 import LoginScreen from "../screens/LoginScreen";
 import SplashScreen from "../screens/SplashScreen";
-
 import ProtectedTabNavigator from "./ProtectedTabNavigator";
 
 const Stack = createNativeStackNavigator();
@@ -57,7 +56,9 @@ export default function RootNavigator() {
   return (
     <NavigationContainer>
       {isAuthenticated ? (
+        <>
         <PrivateNavigator />
+        </>
       ) : (
         <PublicNavigator />
       )}

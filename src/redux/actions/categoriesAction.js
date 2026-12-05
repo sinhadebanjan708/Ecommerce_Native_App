@@ -4,6 +4,7 @@ import {
   fetchVaraintBySubcategoryId,
   fetchallProducts,
   fetchallProductVariantsBycatId,
+  fetchVaraintByProductIdVariantId,
   deleteAddressService,
 } from "../services/categoriesService";
 
@@ -12,7 +13,7 @@ import {
   storeProductVariantSubcat,
   storeAllProducts,
   storeAllProductVariantsByCat,
-  storeEmailId,
+  storeProductVariantProdVariantId,
 } from "../slices/categoriesSlice";
 
 import {
@@ -105,6 +106,32 @@ export const fetchProductVariantBySubCategory = (subcategoryId) => async (dispat
     const response = await fetchVaraintBySubcategoryId(subcategoryId);
     console.log('akdam karak__',response)
     dispatch(storeProductVariantSubcat(response.data))
+
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
+
+export const fetchProductVariantByProductandVariantId = (productId,VariantId) => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await fetchVaraintByProductIdVariantId(productId,VariantId);
+    console.log('akdam karak__',response)
+    dispatch(storeProductVariantProdVariantId(response.data))
 
     return {
       success: true,
