@@ -130,6 +130,48 @@ const session = await getAuthSession();
 
   return response.data;
 };
+
+export const fetchWishlistItemService = async (variantId) => {
+const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `/customer/wishlist`, 
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+
+export const addtoCartService = async (variantId) => {
+const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.post(
+    `/customer/wishlist/items/${variantId}/move-to-cart`, 
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
 // export const createWishlistItem = async (item) => {
 //   await delay();
 
@@ -184,25 +226,25 @@ export const updateWishlistItem = async (id, updates) => {
 };
 
 // DELETE: Remove wishlist item
-export const deleteWishlistItem = async (id) => {
-  await delay(400);
+export const deleteWishlistItemService = async (id) => {
+  const session = await getAuthSession();
 
-  const exists = wishlistDatabase.some(
-    (item) => item.id === id
-  );
+//   console.log("view all add address", payload);
 
-  if (!exists) {
-    throw new Error("Wishlist item not found");
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
   }
-
-  wishlistDatabase = wishlistDatabase.filter(
-    (item) => item.id !== id
+  const response = await axiosInstance.delete(
+    `/customer/wishlist/items/${id}`, 
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
   );
 
-  return {
-    success: true,
-    message: "Removed from wishlist",
-  };
+  return response.data;
 };
 
 // POST: Add one item to bag

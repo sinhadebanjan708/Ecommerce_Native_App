@@ -18,8 +18,8 @@ import {
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useSelector } from "react-redux";
-
+import { useDispatch, useSelector } from "react-redux";
+import * as actions from "../redux/actions"
 // ======================================================
 // CONFIGURATION
 // ======================================================
@@ -212,7 +212,7 @@ const BrowseSubcategoryScreen = ({ route, navigation }) => {
   subcategoryName,
   slug,
 } = route.params ?? {};
-
+const dispatch = useDispatch();
 const collectionTitle =
   categoryName || subcategoryName || "All Products";
 
@@ -334,7 +334,7 @@ const variants = useMemo(() => {
 
 
 const products = useMemo(() => {
-
+    console.log('jason',groupedProducts,groupedProducts[0])
   return groupedProducts.map((product) => {
 
     const activeVariants = product.variants;
@@ -418,20 +418,21 @@ const sortedProducts = useMemo(() => {
 
 }, [products, sortBy]);
 
-
+console.log('damas__',sortedProducts)
   // ====================================================
   // WISHLIST
   // ====================================================
 
-  const toggleWishlist = useCallback((productId) => {
-
+  const toggleWishlist = useCallback(async(item) => {
+    console.log('vaiant browse screen',item.selectedVariant.id)
+    const response = await dispatch(actions.addItemstoWishlist(item.selectedVariant.id))
     setWishlist((previous) => {
 
-      return previous.includes(productId)
+      return previous.includes(item.id)
 
-        ? previous.filter((id) => id !== productId)
+        ? previous.filter((id) => id !== item.id)
 
-        : [...previous, productId];
+        : [...previous, item.id];
 
     });
 
@@ -755,7 +756,7 @@ const selectColor = useCallback((product, color) => {
 
           <TouchableOpacity
             style={styles.wishlistButton}
-            onPress={() => toggleWishlist(item.id)}
+            onPress={() => toggleWishlist(item)}
             activeOpacity={0.8}
           >
 

@@ -1,15 +1,18 @@
 
 import {
-createWishlistItem
+createWishlistItem,
+fetchWishlistItemService,
+addtoCartService,
+deleteWishlistItemService
 } from "../services/wishlistService";
 
 import {
-  storeDepartmentList,
+  storeAllWishlistItems,
   storeProductVariantSubcat,
   storeAllProducts,
   storeAllProductVariantsByCat,
   storeProductVariantProdVariantId,
-} from "../slices/categoriesSlice";
+} from "../slices/wishlistSlice";
 import { globalSnackOpen } from "../slices/notificationSlice";
 
 import {
@@ -26,13 +29,13 @@ export const addItemstoWishlist = (variantId) => async (dispatch) => {
     console.log('wish list created Item__',response)
     // dispatch(storeAllProducts(response.data))
      dispatch(
-    globalSnackOpen({
-      type: "success",
-      message: "Product added to bag successfully",
-      showButton: false,
-      autoClose: true,
-      duration: 2000,
-    })
+        globalSnackOpen({
+        type: "success",
+        message: response?.message,
+        showButton: false,
+        autoClose: true,
+        duration: 2000,
+        })
   );
 
     return {
@@ -52,13 +55,13 @@ export const addItemstoWishlist = (variantId) => async (dispatch) => {
     dispatch(globalLoaderClose());
   }
 };
-export const fetchAllProductVariantByCategoryId = (categoryId) => async (dispatch) => {
+export const fetchAllWishlistItems = () => async (dispatch) => {
   try {
     //   dispatch(storeEmailId(payload));
     dispatch(globalLoaderOpen());
-    const response = await fetchallProductVariantsBycatId(categoryId);
-    console.log('akdam karak prod variants__',response)
-    dispatch(storeAllProductVariantsByCat(response.data))
+    const response = await fetchWishlistItemService();
+    console.log('wishlist data__',response)
+    dispatch(storeAllWishlistItems(response.items))
 
     return {
       success: true,
@@ -77,7 +80,75 @@ export const fetchAllProductVariantByCategoryId = (categoryId) => async (dispatc
     dispatch(globalLoaderClose());
   }
 };
-
+export const addtoCart = (variantId) => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await addtoCartService(variantId);
+    dispatch(fetchAllWishlistItems())
+    console.log('wishlist data__',response)
+    // dispatch(storeAllWishlistItems(response.items))
+         dispatch(
+        globalSnackOpen({
+        type: "success",
+        message: response?.message,
+        showButton: false,
+        autoClose: true,
+        duration: 2000,
+        })
+    )
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
+export const deleteWishlistItem = (variantId) => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await deleteWishlistItemService(variantId);
+    dispatch(fetchAllWishlistItems())
+    console.log('wishlist data__',response)
+    // dispatch(storeAllWishlistItems(response.items))
+         dispatch(
+        globalSnackOpen({
+        type: "success",
+        message: response?.message,
+        showButton: false,
+        autoClose: true,
+        duration: 2000,
+        })
+    )
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
+// addtoCartService
 export const fetchBrowserByDeptId = (deptId) => async (dispatch) => {
   try {
     //   dispatch(storeEmailId(payload));

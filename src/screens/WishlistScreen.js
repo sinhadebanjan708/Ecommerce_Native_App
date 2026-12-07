@@ -5,7 +5,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-
+import { useFocusEffect } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   StatusBar,
+  Pressable
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -30,7 +31,7 @@ import {
   addAllToBag,
 } from "../redux/services/wishlistService";
 import * as actions from "../redux/actions"
-import { useDispatch } from "react-redux";
+import { useDispatch , useSelector} from "react-redux";
 // --------------------------------------------------
 // CONSTANTS
 // --------------------------------------------------
@@ -52,6 +53,8 @@ const COLORS = {
 // --------------------------------------------------
 
 export default function WishlistScreen({ navigation }) {
+ const IMAGE_BASE_URL = "https://placard-riverbank-paternity.ngrok-free.dev/api/ecommerce";
+ const wishlistItems= useSelector((state)=>state.wishlist?.wishlistItemsList);
   const [wishlist, setWishlist] = useState([]);
     const dispatch = useDispatch();
   const [loading, setLoading] = useState(true);
@@ -70,27 +73,50 @@ export default function WishlistScreen({ navigation }) {
   // --------------------------------------------------
   // GET WISHLIST
   // --------------------------------------------------
+    const getImageUrl = (path) => {
+  if (typeof path !== "string" || !path.trim()) {
+    return null;
+  }
+
+  if (path.startsWith("http")) {
+    return path;
+  }
+
+  return `${IMAGE_BASE_URL}/${path.replace(/^\/+/, "")}`;
+};
 
   const loadWishlist = useCallback(async () => {
     try {
       setLoading(true);
 
-      const response = await getWishlist();
-
-      if (response.success) {
-        setWishlist(response.data);
+      if (wishlistItems && wishlistItems.length > 0) {
+        setWishlist(wishlistItems);
+      }else{
+        setWishlist([]);
       }
     } catch (error) {
       setNotice(error.message || "Unable to load wishlist");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [wishlistItems]);
 
-  useEffect(() => {
+// Fetch wishlist from API
+useFocusEffect(
+  useCallback(() => {
+    dispatch(actions.fetchAllWishlistItems());
+  }, [dispatch])
+);
+
+// Update local state when Redux wishlist changes
+useEffect(() => {
+  if (wishlistItems && wishlistItems.length > 0) {
     loadWishlist();
-  }, [loadWishlist]);
-
+  }else{
+    loadWishlist();
+  }
+}, [wishlistItems, loadWishlist]);
+console.log('wishlists___',wishlistItems,wishlist)
   // --------------------------------------------------
   // NOTICE
   // --------------------------------------------------
@@ -208,7 +234,7 @@ export default function WishlistScreen({ navigation }) {
     setItemProcessing(item.id, true);
 
     try {
-      const response = await deleteWishlistItem(item.id);
+      const response = await dispatch(actions.deleteWishlistItem(item.id));
 
       if (response.success) {
         setWishlist((previous) =>
@@ -234,12 +260,14 @@ export default function WishlistScreen({ navigation }) {
     if (processingIds.includes(item.id)) return;
 
     setItemProcessing(item.id, true);
-
+    console.log('var id___',item.id)
     try {
-      const response = await addToBag(item);
+    //   const response = await addToBag(item);
+      const response = await dispatch(actions.addtoCart(item.id));
 
       if (response.success) {
         showNotice(`${item.name} added to bag`);
+       
       }
     } catch (error) {
       showNotice(error.message || "Unable to add item to bag");
@@ -349,141 +377,159 @@ export default function WishlistScreen({ navigation }) {
   // PRODUCT CARD
   // --------------------------------------------------
 
-  const renderWishlistItem = (item) => {
-    const isProcessing = processingIds.includes(item.id);
+ 
+const renderWishlistItem = (item) => {
+  const isProcessing = processingIds.includes(item.id);
+  const variant = item.variant;
+  const productId = item.product.id;
+  const variantId = variant.id;
+    console.log('cutu',variant)
+  return (
+    <Pressable
+  key={item.id}
+  onPress={() => {
+    navigation.navigate("Shop", {
+  screen: "ProductVariantScreen",
+  params: {
+    productId,
+    variantId,
+  },
+});
+  }}
+  style={styles.productCard}
+>
+   
 
-    return (
-      <View key={item.id} style={styles.productCard}>
+      {/* PRODUCT IMAGE AND HEART */}
 
-        {/* PRODUCT IMAGE AND HEART */}
-
-        <View style={styles.imageWrapper}>
-          <Image
-            source={{ uri: item.image }}
-            style={styles.productImage}
-            resizeMode="cover"
+      <View style={styles.imageWrapper}>
+        <Image
+          source={{
+            uri: getImageUrl(variant.images?.[0]?.image_url),
+          }}
+          style={styles.productImage}
+          resizeMode="cover"
+        />
+{/* 
+        <TouchableOpacity
+          style={styles.heartButton}
+          onPress={() => handleTogglePin(variant)}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name={variant.isPinned ? "heart" : "heart-outline"}
+            size={19}
+            color={COLORS.black}
           />
+        </TouchableOpacity> */}
+      </View>
 
-          <TouchableOpacity
-            style={styles.heartButton}
-            onPress={() => handleTogglePin(item)}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name={item.isPinned ? "heart" : "heart-outline"}
-              size={19}
-              color={COLORS.black}
-            />
-          </TouchableOpacity>
-        </View>
+      {/* PRODUCT INFORMATION */}
 
-        {/* PRODUCT INFORMATION */}
+      <View style={styles.productDetails}>
 
-        <View style={styles.productDetails}>
+        <Text style={styles.brandText}>
+          {variant.sku}
+        </Text>
 
-          <Text style={styles.brandText}>
-            {item.brand}
-          </Text>
+        <Text
+          style={styles.productName}
+          numberOfLines={2}
+        >
+          {item.productVariantName}
+        </Text>
 
-          <Text
-            style={styles.productName}
-            numberOfLines={2}
-          >
-            {item.name}
-          </Text>
+        <Text
+          style={styles.productDescription}
+          numberOfLines={1}
+        >
+          {variant.description}
+        </Text>
 
-          <Text
-            style={styles.productDescription}
-            numberOfLines={1}
-          >
-            {item.description}
-          </Text>
+        {/* COLOR AND SIZE */}
 
-          {/* STOCK BADGE */}
+        <View style={styles.variantInfoRow}>
 
-          <View
-            style={[
-              styles.stockBadge,
-              item.stockStatus === "LOW_STOCK" &&
-                styles.lowStockBadge,
-            ]}
-          >
-            <Text
-              style={[
-                styles.stockText,
-                item.stockStatus === "LOW_STOCK" &&
-                  styles.lowStockText,
-              ]}
-            >
-              {item.stockStatus === "LOW_STOCK"
-                ? `Only ${item.stock} Left`
-                : "In Stock"}
+          <View style={styles.variantInfoItem}>
+            <Text style={styles.variantLabel}>COLOR</Text>
+            <Text style={styles.variantValue}>
+              {variant.color || "N/A"}
             </Text>
           </View>
 
-          {/* PRICE */}
-
-          <Text style={styles.productPrice}>
-            ${Number(item.price).toFixed(2)}
-          </Text>
-
-        </View>
-
-        {/* ACTION BUTTONS */}
-
-        <View style={styles.cardActions}>
-
-          <TouchableOpacity
-            style={[
-              styles.addButton,
-              isProcessing && styles.disabledButton,
-            ]}
-            disabled={isProcessing || item.stock <= 0}
-            onPress={() => handleAddToBag(item)}
-            activeOpacity={0.85}
-          >
-            {isProcessing ? (
-              <ActivityIndicator
-                size="small"
-                color={COLORS.white}
-              />
-            ) : (
-              <>
-                <Ionicons
-                  name="bag-outline"
-                  size={16}
-                  color={COLORS.white}
-                />
-
-                <Text style={styles.addButtonText}>
-                  Add to Bag
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.removeButton}
-            disabled={isProcessing}
-            onPress={() => handleRemoveItem(item)}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={15}
-              color="#555555"
-            />
-
-            <Text style={styles.removeButtonText}>
-              Remove
+          <View style={styles.variantInfoItem}>
+            <Text style={styles.variantLabel}>SIZE</Text>
+            <Text style={styles.variantValue}>
+              {variant.size || "N/A"}
             </Text>
-          </TouchableOpacity>
+          </View>
 
         </View>
+
+        {/* PRICE */}
+
+        <Text style={styles.productPrice}>
+          ₹{Number(variant.sale_price || 0).toFixed(2)}
+        </Text>
 
       </View>
-    );
-  };
+
+      {/* ACTION BUTTONS */}
+
+      <View style={styles.cardActions}>
+
+        <TouchableOpacity
+          style={[
+            styles.addButton,
+            isProcessing && styles.disabledButton,
+          ]}
+          disabled={isProcessing || variant.stock <= 0}
+          onPress={() => handleAddToBag(item)}
+          activeOpacity={0.85}
+        >
+          {isProcessing ? (
+            <ActivityIndicator
+              size="small"
+              color={COLORS.white}
+            />
+          ) : (
+            <>
+              <Ionicons
+                name="bag-outline"
+                size={16}
+                color={COLORS.white}
+              />
+
+              <Text style={styles.addButtonText}>
+                Add to Bag
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.removeButton}
+          disabled={isProcessing}
+          onPress={() => handleRemoveItem(item)}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="trash-outline"
+            size={15}
+            color="#555555"
+          />
+
+          <Text style={styles.removeButtonText}>
+            Remove
+          </Text>
+        </TouchableOpacity>
+
+      </View>
+
+    </Pressable>
+  );
+};
+
 
   // --------------------------------------------------
   // LOADING
@@ -703,13 +749,8 @@ export default function WishlistScreen({ navigation }) {
         </ScrollView>
 
         {/* PRODUCT LIST */}
-
-        {filteredWishlist.length > 0 ? (
-          <View style={styles.productList}>
-            {filteredWishlist.map(renderWishlistItem)}
-          </View>
-        ) : (
-          <View style={styles.emptyContainer}>
+          {wishlistItems && wishlistItems.length == 0 &&
+                 <View style={styles.emptyContainer}>
             <Ionicons
               name="heart-outline"
               size={48}
@@ -732,12 +773,17 @@ export default function WishlistScreen({ navigation }) {
                 Add Demo Product
               </Text>
             </TouchableOpacity>
+          </View>          
+          }
+        {wishlist && wishlist.length > 0 && (
+          <View style={styles.productList}>
+            {wishlist &&  wishlist.length > 0 && wishlist?.map(renderWishlistItem)}
           </View>
         )}
 
         {/* DEMO CREATE ACTION */}
 
-        {wishlist.length > 0 && (
+        {/* {wishlist.length > 0 && (
           <TouchableOpacity
             style={styles.demoCreateButton}
             onPress={handleDemoCreate}
@@ -752,7 +798,7 @@ export default function WishlistScreen({ navigation }) {
               Add demo wishlist item11
             </Text>
           </TouchableOpacity>
-        )}
+        )} */}
 
       </ScrollView>
     </SafeAreaView>
@@ -768,6 +814,33 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+
+variantInfoRow: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 20,
+  marginTop: 8,
+  marginBottom: 8,
+},
+
+variantInfoItem: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 5,
+},
+
+variantLabel: {
+  fontSize: 10,
+  fontWeight: "700",
+  color: "#888888",
+  letterSpacing: 0.5,
+},
+
+variantValue: {
+  fontSize: 12,
+  fontWeight: "600",
+  color: "#222222",
+},
 
   // HEADER
 

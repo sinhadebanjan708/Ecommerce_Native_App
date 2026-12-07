@@ -1075,8 +1075,10 @@ export default function ProductVariantScreen({
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.favoriteButton}
-          onPress={() =>
+          onPress={async () => {
+            const response = await dispatch(actions.addItemstoWishlist(selectedVariantId))
             setIsWishlisted((previous) => !previous)
+          }
           }
         >
           <Ionicons

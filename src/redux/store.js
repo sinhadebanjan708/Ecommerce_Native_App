@@ -5,6 +5,7 @@ import globalReducer from "./slices/globalSlice";
 import notificationReducer from "./slices/notificationSlice";
 import addressReducer from "./slices/addressSlice";
 import categoryReducer from "./slices/categoriesSlice";
+import wishlistReducer from "./slices/wishlistSlice"
 
 export const store = configureStore({
   reducer: {
@@ -13,5 +14,6 @@ export const store = configureStore({
     notification: notificationReducer,
     address: addressReducer,
     category: categoryReducer,
+    wishlist: wishlistReducer
   },
 });

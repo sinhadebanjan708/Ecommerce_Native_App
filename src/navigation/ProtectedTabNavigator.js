@@ -16,7 +16,6 @@ import {
 } from "@react-navigation/native-stack";
 
 import { Ionicons } from "@expo/vector-icons";
-
 import HomeScreen from "../screens/HomeScreen";
 import BrowseScreen from "../screens/CategoriesScreen";
 import BrowseSubcategoryScreen from "../screens/BrowseSubcategoryScreen";
@@ -26,6 +25,7 @@ import ProductVariantScreen from "../screens/ProductVariantScreen";
 import SavedAddressesScreen from "../screens/SavedAddresses";
 import ShopFrontScreen from "../screens/ShopFrontScreen";
 import WishlistScreen from "../screens/WishlistScreen";
+import { useSelector } from "react-redux";
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
@@ -219,6 +219,7 @@ function AccountStack() {
 // Keep its implementation unchanged.
 
 export default function ProtectedTabNavigator() {
+  const wishlistItems= useSelector((state)=>state.wishlist?.wishlistItemsList);
   return (
     <Tab.Navigator
       tabBar={(props) => <AnimatedTabBar {...props} />}
@@ -244,7 +245,7 @@ export default function ProtectedTabNavigator() {
         component={WishlistScreen}
         options={{
           tabBarLabel: "SAVED",
-          tabBarBadge: 5,
+          tabBarBadge: wishlistItems?.length || 0,
         }}
       />
 
