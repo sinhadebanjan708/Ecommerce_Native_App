@@ -81,23 +81,23 @@ function Scrim({
   );
 }
 
-function Header({ onSearch, onBell, onAvatar }) {
-  return (
-    <View style={styles.header}>
-      <Text style={styles.headerTitle}>Categories</Text>
-      <Pressable hitSlop={10} onPress={onSearch}>
-        <Ionicons name="search" size={22} color={colors.ink} />
-      </Pressable>
-      <Pressable hitSlop={10} onPress={onBell}>
-        <Ionicons name="notifications-outline" size={23} color={colors.ink} />
-        <View style={styles.bellDot} />
-      </Pressable>
-      <Pressable onPress={onAvatar}>
-        <Image source={AVATAR} style={styles.avatar} />
-      </Pressable>
-    </View>
-  );
-}
+// function Header({ onSearch, onBell, onAvatar }) {
+//   return (
+//     <View style={styles.header}>
+//       <Text style={styles.headerTitle}>Categories</Text>
+//       <Pressable hitSlop={10} onPress={onSearch}>
+//         <Ionicons name="search" size={22} color={colors.ink} />
+//       </Pressable>
+//       <Pressable hitSlop={10} onPress={onBell}>
+//         <Ionicons name="notifications-outline" size={23} color={colors.ink} />
+//         <View style={styles.bellDot} />
+//       </Pressable>
+//       <Pressable onPress={onAvatar}>
+//         <Image source={AVATAR} style={styles.avatar} />
+//       </Pressable>
+//     </View>
+//   );
+// }
 
 function SearchBar() {
   return (
@@ -116,21 +116,39 @@ function SearchBar() {
   );
 }
 
-function TrendingRow() {
+function TrendingRow({navigation, list }) {
+    const dispatch =useDispatch();
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.trendingRow}
-      style={{ marginTop: 14 }}
-    >
-      <Text style={styles.trendingLabel}>TRENDING:</Text>
-      {TRENDING.map((t) => (
-        <Pressable key={t} style={styles.chip}>
-          <Text style={styles.chipText}>{t}</Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+    <View style={styles.trendingContainer}>
+
+      {/* FIXED LABEL */}
+      <Text style={styles.trendingLabel}>
+        TRENDING:
+      </Text>
+
+      {/* HORIZONTAL SCROLLING CHIPS */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.trendingScrollContent}
+        style={styles.trendingScroll}
+      >
+        {list?.length > 0 &&
+          list.map((t) => (
+            <Pressable 
+             onPress={()=>{
+                dispatch(actions.fetchProductVariantBySubCategory(t.id))
+                   navigation.navigate("BrowseSubcategoryScreen");
+             }}
+             key={t.id} style={styles.chip}>
+              <Text style={styles.chipText}>
+                {t.subcategoryName}
+              </Text>
+            </Pressable>
+          ))}
+      </ScrollView>
+
+    </View>
   );
 }
 
@@ -276,92 +294,44 @@ function LookbookCard({ item }) {
     </ImageBackground>
   );
 }
-// function LookbookCard({ item, onPress }) {
-//   return (
-//     <Pressable onPress={() => onPress?.(item)} style={{ width: lookbookW, height: lookbookH }}>
-//       <Image source={item.image} style={StyleSheet.absoluteFill} resizeMode="cover" />
-//       <Scrim />
-//       <View style={styles.lookTag}>
-//         <Text style={styles.lookTagText}>{item.tag}</Text>
-//       </View>
-//       <View style={styles.lookFooter}>
-//         <Text style={styles.lookCount}>{item.count}</Text>
-//         <Text style={styles.lookTitle} numberOfLines={1}>
-//           {item.title}12
-//         </Text>
-//       </View>
-//     </Pressable>
-//   );
-// }
 
-function Designers() {
-    const productList = useSelector(
-      (state) => state.category.allProductList
-    );
+function Designers({navigation}) {
+  const dispatch = useDispatch();
+  const productList = useSelector(
+    (state) => state.category.allProductList
+  );
+
   return (
-    <View style={styles.designersRow}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.designersRow}
+      nestedScrollEnabled
+    >
       {productList?.map((d) => (
-        <Pressable key={d.id} style={styles.designer}>
-          <Image source={{uri: getImageUrl(d.image)}} style={styles.designerLogo} resizeMode="cover" />
+        <Pressable
+          key={d.id}
+          style={styles.designer}
+          onPress={() => {
+            console.log("Selected product:", d.id);
+            dispatch(actions.fetchProductVariantByProductId(d.id))
+            navigation.navigate("BrowseSubcategoryScreen");
+          }}
+        >
+          <Image
+            source={{ uri: getImageUrl(d.image) }}
+            style={styles.designerLogo}
+            resizeMode="cover"
+          />
+
           <Text style={styles.designerName} numberOfLines={1}>
             {d.productName}
           </Text>
         </Pressable>
       ))}
-    </View>
+    </ScrollView>
   );
 }
-
-// function CategoryTile({ item, onPress, navigation }) {
-//   const dispatch = useDispatch();
-
-//   const imageUrl = getImageUrl(item.image);
-
-//   const handleCategoryPress = () => {
-//     onPress?.(item);
-
-//     dispatch(
-//       actions.fetchAllProductVariantByCategoryId(item.id)
-//     );
-
-//     navigation.getParent()?.navigate("Browse", {
-//       screen: "BrowseSubcategoryScreen",
-//       params: {
-//         categoryId: item.id,
-//         categoryName: item.categoryName,
-//       },
-//     });
-//   };
-
-//   return (
-//     <Pressable
-//       onPress={handleCategoryPress}
-//       style={{ width: tileW }}
-//     >
-//       <View style={{ width: tileW, height: tileH }}>
-//         <Image
-//           source={{ uri: imageUrl }}
-//           style={StyleSheet.absoluteFill}
-//           resizeMode="cover"
-//         />
-
-//         <View style={styles.countBadge}>
-//           <Text style={styles.countBadgeText}>
-//             {item.subcategories?.length}
-//           </Text>
-//         </View>
-//       </View>
-
-//       <Text style={styles.tileTitle} numberOfLines={1}>
-//         {item.categoryName}
-//       </Text>
-
-//       <Text style={styles.tileSub} numberOfLines={1}>
-//         {item.slug}
-//       </Text>
-//     </Pressable>
-//   );
-// }
 
 
 function CategoryTile({ item, onPress, navigation }) {
@@ -497,6 +467,7 @@ export default function ShopFrontScreen({
      const productList = useSelector(
       (state) => state.category.allProductList
     );
+    const subcategoryList = useSelector((state)=>state.category.subcategoryList)
   const [gender, setGender] = useState(1);
   const insets = useSafeAreaInsets();
   const bottomSpace = tabBarH + insets.bottom;
@@ -504,6 +475,7 @@ export default function ShopFrontScreen({
 
   React.useEffect(() => {
      dispatch(actions.fetchAllProducts())
+     dispatch(actions.fetchAllSubcategorylist())
   }, [dispatch])
 
   React.useEffect(() => {
@@ -512,24 +484,24 @@ export default function ShopFrontScreen({
     }
   }, [gender])
   
-
+  console.log('all list subcategories___',subcategoryList)
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       <StatusBar barStyle="dark-content" />
-      <Header />
+      {/* <Header /> */}
 
       <View style={{ flex: 1 }}>
         {loading ? (
           <ShopFrontSkeleton bottomInset={bottomSpace} />
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomSpace + 24 }}>
-            <View style={styles.px}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 0 }}>
+            {/* <View style={styles.px}>
               <View style={{ marginTop: 4 }}>
                 <SearchBar />
               </View>
-            </View>
+            </View> */}
 
-            <TrendingRow />
+            <TrendingRow navigation={navigation} list ={subcategoryList}/>
 
             <View style={[styles.px, { marginTop: 18 }]}>
               <Segmented value={gender} onChange={setGender} />
@@ -565,7 +537,7 @@ export default function ShopFrontScreen({
               <Text style={styles.directory}>Directory</Text>
             </View>
             <View style={styles.px}>
-              <Designers />
+              <Designers navigation ={navigation}/>
             </View>
 
             {/* Apparel Directory */}
@@ -601,13 +573,56 @@ export default function ShopFrontScreen({
 /* ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+//   screen: { flex: 1, backgroundColor: colors.bg },
+  screen: {
+  flex: 1,
+  backgroundColor: "#FFFFFF",
+  marginTop: 0,
+  paddingTop: 0,
+},
   px: { paddingHorizontal: PAD },
 loadingOverlay: {
   ...StyleSheet.absoluteFillObject,
   backgroundColor: "rgba(0,0,0,0.4)",
   alignItems: "center",
   justifyContent: "center",
+},
+trendingContainer: {
+  flexDirection: "row",
+  alignItems: "center",
+  marginTop: 14,
+  paddingLeft: 15,
+},
+
+trendingLabel: {
+  fontSize: 11,
+  fontWeight: "800",
+  color: "#171717",
+  marginRight: 10,
+},
+
+trendingScroll: {
+  flex: 1,
+},
+
+trendingScrollContent: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
+  paddingRight: 15,
+},
+
+chip: {
+  paddingHorizontal: 12,
+  paddingVertical: 7,
+  borderRadius: 20,
+  backgroundColor: "#F2F2F2",
+},
+
+chipText: {
+  fontSize: 11,
+  fontWeight: "600",
+  color: "#333333",
 },
   // header
   header: {

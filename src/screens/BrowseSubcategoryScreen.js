@@ -227,6 +227,9 @@ const collectionTitle =
   const productVariantByCat = useSelector(
     (state) => state.category.allProductVariantsList
   );
+   const productVariantByProdId = useSelector(
+    (state) => state.category.allProductVariant
+  );
 // allProductVariantsList
 
   // ====================================================
@@ -264,6 +267,11 @@ const variants = useMemo(() => {
   ) {
     return extractVariants(productVariantBySubCat);
   }
+    if (
+    productVariantByProdId?.length > 0
+  ) {
+    return extractVariants(productVariantByProdId);
+  }
 
   if (
     productVariantByCat?.length > 0
@@ -272,7 +280,7 @@ const variants = useMemo(() => {
   }
 
   return [];
-}, [productVariantBySubCat, productVariantByCat]);
+}, [productVariantByProdId,productVariantBySubCat, productVariantByCat]);
 
   console.log('all varinats_',variants)
   console.log('all varinats by cat_',productVariantByCat)
@@ -395,7 +403,7 @@ const products = useMemo(() => {
 
 
 const sortedProducts = useMemo(() => {
-
+console.log('before sort products__',products)
   const result = [...products];
 
   if (sortBy === "Price: Low to High") {
@@ -990,7 +998,7 @@ const selectColor = useCallback((product, color) => {
 
     <SafeAreaView
       style={styles.safeArea}
-      edges={["top", "bottom"]}
+        edges={['left', 'right', 'bottom']}
     >
 
       <StatusBar
@@ -1003,7 +1011,7 @@ const selectColor = useCallback((product, color) => {
       {/* TOP NAVIGATION */}
       {/* ============================================== */}
 
-      <View style={styles.topBar}>
+      {/* <View style={styles.topBar}>
 
         <TouchableOpacity
           style={styles.topBarSpacer}
@@ -1067,7 +1075,7 @@ const selectColor = useCallback((product, color) => {
 
         </View>
 
-      </View>
+      </View> */}
 
 
       {/* ============================================== */}

@@ -7,7 +7,7 @@ const initialState = {
 
   token: null,
   refreshToken: null,
-
+  subcategoryList:[],
   user: null,
   loggedInUser: null,
   variantDetails:[],
@@ -21,7 +21,7 @@ const initialState = {
   status: "idle",
   loading: false,
   error: null,
-
+  allProductVariant:[],
   availableUser: null,
   emailId: null,
 };
@@ -84,21 +84,33 @@ const categorySlice = createSlice({
     },
     storeProductVariantSubcat: (state, action) =>{
        state.productVariantBySubCat = action.payload?.variants
+        state.allProductVariantsList = []
+         state.allProductVariant = []
     },
     storeAllProducts: (state,action)=>{
         state.allProductList = action.payload.products
     },
     storeAllProductVariantsByCat: (state,action)=>{
         state.allProductVariantsList = action.payload?.variants
+         state.allProductVariant = []
+        state.productVariantBySubCat = []
     },
     storeProductVariantProdVariantId: (state,action)=>{
         state.variantDetails = action.payload
+    },
+    storeSubcategoryList:(state,action)=>{
+        state.subcategoryList = action.payload.content
+    },
+    storeProductVariantbyProductId:(state,action)=>{
+        state.allProductVariant = action.payload?.variants
+        state.productVariantBySubCat = []
+         state.allProductVariantsList = []
     },
   },
 });
 
 export const {
- storeProductVariantProdVariantId,storeDepartmentList,storeProductVariantSubcat,storeAllProducts,storeAllProductVariantsByCat
+storeProductVariantbyProductId, storeSubcategoryList,storeProductVariantProdVariantId,storeDepartmentList,storeProductVariantSubcat,storeAllProducts,storeAllProductVariantsByCat
 } = categorySlice.actions;
 
 export default categorySlice.reducer;

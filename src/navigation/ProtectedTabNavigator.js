@@ -26,6 +26,7 @@ import SavedAddressesScreen from "../screens/SavedAddresses";
 import ShopFrontScreen from "../screens/ShopFrontScreen";
 import WishlistScreen from "../screens/WishlistScreen";
 import { useSelector } from "react-redux";
+import GlobalHeader from "../utils/GlobalHeader";
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
@@ -165,9 +166,56 @@ function BrowseStack() {
 }
 
 // Shop stack
+// function ShopStack() {
+//   return (
+//     <Stack.Navigator screenOptions={{ headerShown: false }}>
+//       <Stack.Screen
+//         name="ShopHome"
+//         component={ShopFrontScreen}
+//       />
+
+//       <Stack.Screen
+//         name="ShopFrontScreen"
+//         component={ShopFrontScreen}
+//         options={{ animation: "slide_from_right" }}
+//       />
+
+
+//     <Stack.Screen
+//       name="BrowseSubcategoryScreen"
+//       component={BrowseSubcategoryScreen}
+//     />
+
+//     <Stack.Screen
+//       name="ProductVariantScreen"
+//       component={ProductVariantScreen}
+//       options={{
+//         headerShown: false,
+//         animation: "slide_from_right"
+//       }}
+//     />
+//     </Stack.Navigator>
+//   );
+// }
+
 function ShopStack() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+     <Stack.Navigator
+      screenOptions={{
+        headerShown: true,
+        header: ({ navigation, route }) => (
+          <GlobalHeader
+            navigation={navigation}
+            variant={
+              route.name === "ShopHome" ||
+              route.name === "ShopFrontScreen"
+                ? "search"
+                : "back-search"
+            }
+          />
+        ),
+      }}
+    >
       <Stack.Screen
         name="ShopHome"
         component={ShopFrontScreen}
@@ -179,20 +227,16 @@ function ShopStack() {
         options={{ animation: "slide_from_right" }}
       />
 
+      <Stack.Screen
+        name="BrowseSubcategoryScreen"
+        component={BrowseSubcategoryScreen}
+      />
 
-    <Stack.Screen
-      name="BrowseSubcategoryScreen"
-      component={BrowseSubcategoryScreen}
-    />
-
-    <Stack.Screen
-      name="ProductVariantScreen"
-      component={ProductVariantScreen}
-      options={{
-        headerShown: false,
-        animation: "slide_from_right"
-      }}
-    />
+      <Stack.Screen
+        name="ProductVariantScreen"
+        component={ProductVariantScreen}
+        options={{ animation: "slide_from_right" }}
+      />
     </Stack.Navigator>
   );
 }

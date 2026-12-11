@@ -5,7 +5,8 @@ import {
   fetchallProducts,
   fetchallProductVariantsBycatId,
   fetchVaraintByProductIdVariantId,
-  deleteAddressService,
+  fetchAllSubcategoriesService,
+  fetchProductVariantsByProductId,
 } from "../services/categoriesService";
 
 import {
@@ -14,6 +15,8 @@ import {
   storeAllProducts,
   storeAllProductVariantsByCat,
   storeProductVariantProdVariantId,
+  storeSubcategoryList,
+  storeProductVariantbyProductId
 } from "../slices/categoriesSlice";
 
 import {
@@ -151,6 +154,56 @@ export const fetchProductVariantByProductandVariantId = (productId,VariantId) =>
   }
 };
 
+export const fetchProductVariantByProductId = (productId) => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await fetchProductVariantsByProductId(productId);
+    console.log('Product Variants by productId',response)
+    dispatch(storeProductVariantbyProductId(response.data))
+
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
+export const fetchAllSubcategorylist = () => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    dispatch(globalLoaderOpen());
+    const response = await fetchAllSubcategoriesService();
+    console.log('akdam karak__',response)
+    dispatch(storeSubcategoryList(response.data))
+
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+      dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    dispatch(globalLoaderClose());
+  }
+};
 // // Verify OTP
 // export const viewAddressList = () => async (dispatch) => {
 //   try {

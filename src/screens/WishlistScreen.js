@@ -582,7 +582,7 @@ const renderWishlistItem = (item) => {
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={["top"]}
+      edges={['left', 'right', 'bottom']}
     >
       <StatusBar
         backgroundColor={COLORS.background}
@@ -591,7 +591,7 @@ const renderWishlistItem = (item) => {
 
       {/* HEADER */}
 
-      <View style={styles.header}>
+      {/* <View style={styles.header}>
 
         <View style={styles.headerBrand}>
 
@@ -662,7 +662,7 @@ const renderWishlistItem = (item) => {
           </View>
 
         </View>
-      </View>
+      </View> */}
 
       {/* NOTICE */}
 

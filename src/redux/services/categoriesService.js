@@ -49,6 +49,27 @@ export const fetchVaraintBySubcategoryId = async (subcategoryId) => {
 
   return response.data;
 };
+export const fetchAllSubcategoriesService = async () => {
+     const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `/sub-categories/`,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+// fetchAllSubcategoriesService
 export const fetchallProducts = async () => {
      const session = await getAuthSession();
 
@@ -79,6 +100,27 @@ export const fetchallProductVariantsBycatId = async (categoryId) => {
   }
   const response = await axiosInstance.get(
     `customer/products/categories/${categoryId}/variants`,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+
+export const fetchProductVariantsByProductId = async (product_id) => {
+     const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.get(
+    `customer/products/${product_id}/variants`,
      {
       headers: {
         Authorization: `Bearer ${session.accessToken}`,

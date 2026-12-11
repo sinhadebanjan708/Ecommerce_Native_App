@@ -584,7 +584,7 @@ export default function ProductVariantScreen({
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={["top"]}
+      edges={['left', 'right', 'bottom']}
     >
       <StatusBar
         backgroundColor={COLORS.background}
@@ -592,7 +592,7 @@ export default function ProductVariantScreen({
       />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      {/* <View style={styles.header}>
         <TouchableOpacity
           style={styles.headerIcon}
           onPress={() => navigation.goBack()}
@@ -630,7 +630,7 @@ export default function ProductVariantScreen({
             />
           </View>
         </View>
-      </View>
+      </View> */}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
