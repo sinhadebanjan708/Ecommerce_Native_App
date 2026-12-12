@@ -16,6 +16,7 @@ import {
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useDispatch, useSelector } from "react-redux";
 import * as actions from "../redux/actions"
+import CartSkeleton from "../skeletionLoader/CartSkeleton";
 // --------------------------------------------------
 // DEMO DATA
 // Replace these arrays with your Redux cart/wishlist
@@ -67,14 +68,15 @@ const INITIAL_WISHLIST = [
 const money = (value) => `₹${Number(value || 0).toFixed(2)}`;
 
 export default function CartScreen({ navigation }) {
+    const wishlistItemsReducer= useSelector((state)=>state.wishlist?.wishlistItemsList);
     const IMAGE_BASE_URL = "https://placard-riverbank-paternity.ngrok-free.dev/api/ecommerce";
   const dispatch = useDispatch();
   const allCartItemsList = useSelector((state)=>state.cart.allCartItemsList)
-  const {totalAmount,
+  const {totalAmount,loading,
     totalQuantity,
  } = useSelector((state)=>state.cart)
   const [cartItems, setCartItems] = useState(allCartItemsList);
-  const [wishlistItems, setWishlistItems] = useState(INITIAL_WISHLIST);
+  const [wishlistItems, setWishlistItems] = useState([]);
 
   const [promoInput, setPromoInput] = useState("SUMMER20");
   const [appliedPromo, setAppliedPromo] = useState("SUMMER20");
@@ -97,15 +99,22 @@ export default function CartScreen({ navigation }) {
 useFocusEffect(
   React.useCallback(() => {
     dispatch(actions.fetchAllCartItems())
+    dispatch(actions.fetchAllWishlistItems());
   }, [dispatch])
   );
+
+React.useEffect(()=>{
+    if(wishlistItemsReducer && wishlistItemsReducer.length > 0){
+        setWishlistItems(wishlistItemsReducer)
+    }
+  },[wishlistItemsReducer])
 
   React.useEffect(()=>{
     if(allCartItemsList && allCartItemsList.length > 0){
         setCartItems(allCartItemsList)
     }
   },[allCartItemsList])
-  console.log('cart items list__',cartItems)
+  console.log('cart items list__',wishlistItemsReducer,wishlistItems)
   // --------------------------------------------------
   // CALCULATIONS
   // --------------------------------------------------
@@ -113,7 +122,7 @@ useFocusEffect(
   const subtotal = useMemo(() => {
     return cartItems.reduce(
       (total, item) =>
-        total + Number(item.price) * item.quantity,
+        total + Number(item.item_total) * item.quantity,
       0
     );
   }, [cartItems]);
@@ -125,34 +134,54 @@ useFocusEffect(
     );
   }, [cartItems]);
 
-  const discount = Math.min(promoDiscount, subtotal);
+  const discount = Math.min(promoDiscount, totalAmount);
 
-  const tax = 8.50;
+  let tax = 8.50;
 
-  const shipping = subtotal >= 145 ? 0 : 12;
+  let shipping = totalAmount >= 145 ? 0 : 12;
 
-  const total = Math.max(0, subtotal - discount) + tax + shipping;
+  const total = Math.max(0, totalAmount) + tax + shipping;
 
-  const remainingForFreeShipping = Math.max(0, 145 - subtotal);
+  const remainingForFreeShipping = Math.max(0, 145 - totalAmount);
 
-  const shippingProgress = Math.min(subtotal / 145, 1);
+  const shippingProgress = Math.min(totalAmount / 145, 1);
+
+  const addTaxPaymentTotalAmount = (amountTotal)=>{
+    if(amountTotal == 0 || amountTotal == 0.0){
+        return money(Number(amountTotal))
+    }else if(amountTotal > 0){
+        return money(Number(amountTotal) + tax)
+    }
+  }
 
   // --------------------------------------------------
   // CART ACTIONS
   // --------------------------------------------------
-
-  const updateQuantity = (id, action) => {
+  if (loading) {
+  return <CartSkeleton />;
+}
+  const updateQuantity = (variant, action) => {
+    console.log('variant__',variant.id)
+    let nextQuantity1 =
+          action === "increase"
+            ? variant.quantity + 1
+            : variant.quantity - 1;
+    if(action == "increases"){
+        dispatch(actions.updateCartQuantityandSize(Math.max(1, nextQuantity1),variant.variant.size,variant.id))
+    }else{
+        dispatch(actions.updateCartQuantityandSize(Math.max(1, nextQuantity1),variant.variant.size,variant.id))
+    }
     setCartItems((previous) =>
       previous.map((item) => {
-        if (item.id !== id) return item;
-
-        const nextQuantity =
+        if (item.id !== variant.id) return item;
+         const nextQuantity =
           action === "increase"
-            ? item.quantity + 1
-            : item.quantity - 1;
+            ? variant.quantity + 1
+            : variant.quantity - 1;
+       
 
         return {
-          ...item,
+          ...variant,
           quantity: Math.max(1, nextQuantity),
         };
       })
@@ -160,12 +189,14 @@ useFocusEffect(
   };
 
   const removeCartItem = (id) => {
-    setCartItems((previous) =>
-      previous.filter((item) => item.id !== id)
+      dispatch(actions.deleteCartlistItem(id))
+      setCartItems((previous) =>
+        previous.filter((item) => item.id !== id)
     );
   };
 
   const moveToBag = (item) => {
+
     setCartItems((previous) => {
       const existing = previous.find(
         (cartItem) => cartItem.id === item.id
@@ -271,7 +302,7 @@ useFocusEffect(
           </Text>
 
           <Pressable
-            onPress={() => removeCartItem(variant.id)}
+            onPress={() => removeCartItem(item.id)}
             hitSlop={10}
           >
             <Ionicons
@@ -302,13 +333,13 @@ useFocusEffect(
 
         <View style={styles.productBottomRow}>
           <Text style={styles.productPrice}>
-            {money(variant.price)}
+            {money(variant.sale_price)}
           </Text>
 
           <View style={styles.quantityControl}>
             <Pressable
               onPress={() =>
-                updateQuantity(variant.id, "decrease")
+                updateQuantity(item, "decrease")
               }
               hitSlop={8}
             >
@@ -325,7 +356,7 @@ useFocusEffect(
 
             <Pressable
               onPress={() =>
-                updateQuantity(variant.id, "increase")
+                updateQuantity(item, "increase")
               }
               hitSlop={8}
             >
@@ -345,12 +376,15 @@ useFocusEffect(
   // WISHLIST CARD
   // --------------------------------------------------
 
-  const renderWishlistItem = (item) => (
-    <View style={styles.wishlistCard} key={item.id}>
+  const renderWishlistItem = (item) => {
+    console.log('wishlist item___',item)
+   return <View style={styles.wishlistCard} key={item.id}>
       <View style={styles.wishlistImageContainer}>
-        {item.image ? (
+        {item.variant.images ? (
           <Image
-            source={{ uri: item.image }}
+            source={{
+            uri: getImageUrl(item?.variant.images[0]?.image_url),
+          }}
             style={styles.wishlistImage}
             resizeMode="cover"
           />
@@ -378,19 +412,21 @@ useFocusEffect(
 
       <View style={styles.wishlistDetails}>
         <Text style={styles.wishlistBrand}>
-          {item.brand}
+          {item.variant.sku}
         </Text>
-
+        <Text style={styles.wishlistBrand}>
+          {item.variant.color}
+        </Text>
         <Text
           style={styles.wishlistName}
           numberOfLines={1}
         >
-          {item.name}
+          {item.productVariantName}
         </Text>
 
         <View style={styles.wishlistBottom}>
           <Text style={styles.wishlistPrice}>
-            ${item.price}
+            ₹{item.variant.sale_price}
           </Text>
 
           <Pressable
@@ -404,7 +440,7 @@ useFocusEffect(
         </View>
       </View>
     </View>
-  );
+  }
 
   // --------------------------------------------------
   // MAIN SCREEN
@@ -524,7 +560,7 @@ useFocusEffect(
             </Text>
 
             <Text style={styles.shippingFooterText}>
-              Goal: $145.00
+              Goal: ₹145.00
             </Text>
           </View>
         </View>
@@ -541,10 +577,6 @@ useFocusEffect(
               ({totalItems} items)
             </Text>
           </View>
-
-          <Text style={styles.reserveText}>
-            ATELIER RESERVE
-          </Text>
         </View>
 
         {/* CART ITEMS */}
@@ -565,7 +597,7 @@ useFocusEffect(
         )}
 
         {/* PROMOTION */}
-
+     {totalAmount > 0 &&
         <View style={styles.promoCard}>
           <Text style={styles.promoLabel}>
             PROMOTION OR GIFT CARD
@@ -618,9 +650,9 @@ useFocusEffect(
             </View>
           ) : null}
         </View>
-
+       }
         {/* ORDER SUMMARY */}
-
+        {totalAmount > 0 &&
         <View style={styles.summaryCard}>
           <Text style={styles.summaryHeading}>
             Order Summary
@@ -632,11 +664,11 @@ useFocusEffect(
             </Text>
 
             <Text style={styles.summaryValue}>
-              {money(subtotal)}
+              {money(totalAmount)}
             </Text>
           </View>
 
-          <View style={styles.summaryRow}>
+          {/* <View style={styles.summaryRow}>
             <View style={styles.discountLabelRow}>
               <Text style={styles.discountLabel}>
                 Discount
@@ -654,7 +686,7 @@ useFocusEffect(
             <Text style={styles.discountValue}>
               -{money(discount)}
             </Text>
-          </View>
+          </View> */}
 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>
@@ -702,7 +734,7 @@ useFocusEffect(
             </Text>
           </View>
         </View>
-
+         }
         {/* WISHLIST */}
 
         <View style={styles.wishlistSection}>
@@ -791,7 +823,7 @@ useFocusEffect(
           </Text>
 
           <Text style={styles.checkoutPrice}>
-            {money(total)}
+            {addTaxPaymentTotalAmount(Number(totalAmount))}
           </Text>
         </View>
 
@@ -894,6 +926,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 15,
+    marginTop:25
   },
 
   // SHIPPING

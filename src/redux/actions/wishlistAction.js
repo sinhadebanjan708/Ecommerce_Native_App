@@ -9,6 +9,7 @@ deleteWishlistItemService
 import {
   storeAllWishlistItems,
   storeProductVariantSubcat,
+  setWishlistItemsCount,
   storeAllProducts,
   storeAllProductVariantsByCat,
   storeProductVariantProdVariantId,
@@ -55,6 +56,8 @@ export const addItemstoWishlist = (variantId) => async (dispatch) => {
     dispatch(globalLoaderClose());
   }
 };
+
+
 export const fetchAllWishlistItems = () => async (dispatch) => {
   try {
     //   dispatch(storeEmailId(payload));
@@ -62,7 +65,9 @@ export const fetchAllWishlistItems = () => async (dispatch) => {
     const response = await fetchWishlistItemService();
     console.log('wishlist data__',response)
     dispatch(storeAllWishlistItems(response.items))
-
+    dispatch(
+  setWishlistItemsCount(response.total_items || 0)
+);
     return {
       success: true,
       data: response,

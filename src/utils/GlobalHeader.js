@@ -95,6 +95,7 @@ export default function GlobalHeader({
 const styles = StyleSheet.create({
   container: {
     minHeight: 54,
+    marginTop:30,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFFFFF",

@@ -152,6 +152,27 @@ const session = await getAuthSession();
   return response.data;
 };
 
+export const updateQuantitySizeService = async (quantity,size,itemId) => {
+const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.put(
+    `/customer/cart/items/${itemId}`, {quantity:quantity,size:size},
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+// updateQuantitySizeService
 export const addtoCartService = async (variantId) => {
 const session = await getAuthSession();
 
@@ -226,6 +247,27 @@ export const updateWishlistItem = async (id, updates) => {
 };
 
 // DELETE: Remove wishlist item
+// deleteCartlistItemService
+export const deleteCartlistItemService = async (id) => {
+  const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.delete(
+    `/customer/cart/items/${id}`, 
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
 export const deleteWishlistItemService = async (id) => {
   const session = await getAuthSession();
 

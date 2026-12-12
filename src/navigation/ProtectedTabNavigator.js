@@ -264,6 +264,8 @@ function AccountStack() {
 
 export default function ProtectedTabNavigator() {
   const wishlistItems= useSelector((state)=>state.wishlist?.wishlistItemsList);
+  const wishlistItemsCount = useSelector((state)=>state.wishlist?.wishlistItemsCount);
+  const cartItemsCount = useSelector((state)=>state.cart?.cartItemsCount);
   return (
     <Tab.Navigator
       tabBar={(props) => <AnimatedTabBar {...props} />}
@@ -289,7 +291,7 @@ export default function ProtectedTabNavigator() {
         component={WishlistScreen}
         options={{
           tabBarLabel: "SAVED",
-          tabBarBadge: wishlistItems?.length || 0,
+          tabBarBadge: wishlistItemsCount || 0,
         }}
       />
 
@@ -298,7 +300,7 @@ export default function ProtectedTabNavigator() {
         component={CartScreen}
         options={{
           tabBarLabel: "BAG",
-          tabBarBadge: 3,
+          tabBarBadge: cartItemsCount || 0,
         }}
       />
 

@@ -22,9 +22,9 @@ const initialState = {
   isBootstrapping: true,
   allCartItemsList:[],
   status: "idle",
-  loading: false,
+  loading: true,
   error: null,
-
+  cartItemsCount: 0,
   availableUser: null,
   emailId: null,
 };
@@ -40,7 +40,10 @@ const cartSlice = createSlice({
       state.totalAmount = action.payload.subtotal;
       state.totalQuantity = action.payload.total_quantity;
       state.totalItems = action.payload.total_items;
-      state.loading = false;
+      state.loading = false;    
+    },
+     setCartItemsCount: (state, action) => {
+      state.cartItemsCount = action.payload;
     },
     // storeProductVariantSubcat: (state, action) =>{
     //    state.productVariantBySubCat = action.payload?.variants
@@ -58,7 +61,7 @@ const cartSlice = createSlice({
 });
 
 export const {
- storeAllCartItems
+ storeAllCartItems,setCartItemsCount
 } = cartSlice.actions;
 
 export default cartSlice.reducer;

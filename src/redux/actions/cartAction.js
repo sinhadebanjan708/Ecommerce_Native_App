@@ -3,12 +3,15 @@ import {
 createWishlistItem,
 fetchCartItemsService,
 addtoCartService,
-deleteWishlistItemService
+deleteWishlistItemService,
+updateQuantitySizeService,
+deleteCartlistItemService
 } from "../services/cartService";
 
 import {
   storeAllCartItems,
   storeProductVariantSubcat,
+  setCartItemsCount,
   storeAllProducts,
   storeAllProductVariantsByCat,
   storeProductVariantProdVariantId,
@@ -60,9 +63,11 @@ export const fetchAllCartItems = () => async (dispatch) => {
     //   dispatch(storeEmailId(payload));
     dispatch(globalLoaderOpen());
     const response = await fetchCartItemsService();
-    console.log('wishlist data__',response)
     dispatch(storeAllCartItems(response.data))
-
+    console.log('cart items data__',response.data)
+    dispatch(
+        setCartItemsCount(response?.data?.total_items || 0)
+        );
     return {
       success: true,
       data: response,
@@ -78,6 +83,33 @@ export const fetchAllCartItems = () => async (dispatch) => {
     };
   }finally{
     dispatch(globalLoaderClose());
+  }
+};
+
+export const updateCartQuantityandSize = (quantity,size,itemId) => async (dispatch) => {
+  try {
+    //   dispatch(storeEmailId(payload));
+    // dispatch(globalLoaderOpen());
+    const response = await updateQuantitySizeService(quantity,size,itemId);
+    console.log('wishlist data__',response)
+    dispatch(fetchAllCartItems())
+    // dispatch(storeAllCartItems(response.data))
+
+    return {
+      success: true,
+      data: response,
+    };
+  } catch (err) {
+    //   dispatch(globalLoaderClose());
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to fetch Departments",
+    };
+  }finally{
+    // dispatch(globalLoaderClose());
   }
 };
 export const addtoCart = (variantId) => async (dispatch) => {
@@ -114,6 +146,56 @@ export const addtoCart = (variantId) => async (dispatch) => {
     dispatch(globalLoaderClose());
   }
 };
+
+
+export const deleteCartlistItem = (variantId) => async (dispatch) => {
+  dispatch(globalLoaderOpen());
+
+  try {
+    // 1. Execute DELETE API
+    const response = await deleteCartlistItemService(variantId);
+
+    console.log("DELETE CART RESPONSE:", response);
+
+    // 2. Execute GET API after successful deletion
+    console.log("Fetching updated cart items...");
+
+    const cartResponse = await dispatch(fetchAllCartItems());
+
+    console.log("GET CART RESPONSE:", cartResponse);
+
+    // 3. Show success message
+    dispatch(
+      globalSnackOpen({
+        type: "success",
+        message: response?.data?.message || "Item deleted successfully",
+        showButton: false,
+        autoClose: true,
+        duration: 2000,
+      })
+    );
+
+    return {
+      success: true,
+      data: response,
+    };
+
+  } catch (err) {
+    console.log("DELETE/GET CART ERROR:", err?.response?.data || err);
+
+    return {
+      success: false,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to delete cart item",
+    };
+
+  } finally {
+    dispatch(globalLoaderClose());
+  }
+};
+
 export const deleteWishlistItem = (variantId) => async (dispatch) => {
   try {
     //   dispatch(storeEmailId(payload));

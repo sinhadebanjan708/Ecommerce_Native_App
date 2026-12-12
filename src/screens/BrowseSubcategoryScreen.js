@@ -657,10 +657,13 @@ const selectColor = useCallback((product, color) => {
     return;
   }
 
-  navigation.navigate("ProductVariantScreen", {
-    productId,
-    variantId,
-  });
+navigation.navigate("Shop", {
+  screen: "ProductVariantScreen",
+  params: {
+    productId: productId,
+    variantId: variantId,
+  },
+});
 };
 
   const renderProduct = ({ item }) => {

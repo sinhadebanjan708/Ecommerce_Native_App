@@ -26,6 +26,7 @@ import { bootstrapAuth } from "./src/redux/actions/authAction";
 import GlobalSnackbar from "./src/utils/GlobalSnackbar"
 import RootNavigator from "./src/navigation/RootNavigator";
 import AppAlert from "./src/utils/AppAlert";
+import CountsPersistence from "./src/utils/CountsPersistence";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -40,7 +41,7 @@ function AppContent() {
   return  <>
       {/* Navigation */}
       <RootNavigator />
-
+      <CountsPersistence/>
       {/* Global Components */}
       <AppLoader />
       <AppAlert />

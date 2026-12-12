@@ -21,7 +21,7 @@ const initialState = {
   status: "idle",
   loading: false,
   error: null,
-
+  wishlistItemsCount: 0,
   availableUser: null,
   emailId: null,
 };
@@ -35,6 +35,9 @@ const wishlistSlice = createSlice({
     storeAllWishlistItems: (state, action) => {
       state.wishlistItemsList = action.payload;
       state.loading = false;
+    },
+    setWishlistItemsCount: (state, action) => {
+      state.wishlistItemsCount = action.payload;
     },
     // storeProductVariantSubcat: (state, action) =>{
     //    state.productVariantBySubCat = action.payload?.variants
@@ -52,7 +55,7 @@ const wishlistSlice = createSlice({
 });
 
 export const {
- storeAllWishlistItems
+ storeAllWishlistItems,setWishlistItemsCount
 } = wishlistSlice.actions;
 
 export default wishlistSlice.reducer;

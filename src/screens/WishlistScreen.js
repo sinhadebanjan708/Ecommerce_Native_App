@@ -108,6 +108,7 @@ useFocusEffect(
   }, [dispatch])
 );
 
+
 // Update local state when Redux wishlist changes
 useEffect(() => {
   if (wishlistItems && wishlistItems.length > 0) {
@@ -264,6 +265,7 @@ console.log('wishlists___',wishlistItems,wishlist)
     try {
     //   const response = await addToBag(item);
       const response = await dispatch(actions.addtoCart(item.id));
+      await dispatch(actions.fetchAllCartItems())
 
       if (response.success) {
         showNotice(`${item.name} added to bag`);
@@ -767,10 +769,14 @@ const renderWishlistItem = (item) => {
 
             <TouchableOpacity
               style={styles.demoButton}
-              onPress={handleDemoCreate}
+              onPress={()=>{
+                   navigation.navigate("Shop", {
+                    screen: "ShopHome"
+                    });
+              }}
             >
               <Text style={styles.demoButtonText}>
-                Add Demo Product
+                Start your Shopping
               </Text>
             </TouchableOpacity>
           </View>          
