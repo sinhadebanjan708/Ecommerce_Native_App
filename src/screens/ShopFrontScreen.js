@@ -138,6 +138,7 @@ function TrendingRow({navigation, list }) {
           list.map((t) => (
             <Pressable 
              onPress={()=>{
+                console.log("TRENDING NAVIGATION TRIGGERED", t.id);
                 dispatch(actions.fetchProductVariantBySubCategory(t.id))
                    navigation.navigate("BrowseSubcategoryScreen");
              }}
@@ -314,7 +315,8 @@ function Designers({navigation}) {
           key={d.id}
           style={styles.designer}
           onPress={() => {
-            console.log("Selected product:", d.id);
+            // console.log("Selected product:", d.id);
+              console.log("DESIGNER NAVIGATION TRIGGERED", d.id);
             dispatch(actions.fetchProductVariantByProductId(d.id))
             navigation.navigate("BrowseSubcategoryScreen");
           }}
@@ -354,7 +356,7 @@ function CategoryTile({ item, onPress, navigation }) {
 
       // 2. Call your existing callback
       onPress?.(item);
-
+console.log("CATEGORY NAVIGATION TRIGGERED", item.id);
       // 3. Navigate only after successful API response
     navigation.navigate("BrowseSubcategoryScreen", {
     categoryId: item.id,
@@ -474,6 +476,7 @@ export default function ShopFrontScreen({
   const insets = useSafeAreaInsets();
   const bottomSpace = tabBarH + insets.bottom;
  const [guestId, setGuestId] = useState(null);
+ console.log("BROWSE SUBCATEGORY NAVIGATION TRIGGERED");
   console.log('all product list__', productList,departmentCategoryList)
   React.useEffect(() => {
      console.log("Browse screen mounted");

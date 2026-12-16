@@ -50,31 +50,27 @@ export const fetchAllProducts = () => async (dispatch) => {
     dispatch(globalLoaderClose());
   }
 };
-export const fetchAllProductVariantByCategoryId = (categoryId) => async (dispatch) => {
-  try {
-    //   dispatch(storeEmailId(payload));
-    dispatch(globalLoaderOpen());
-    const response = await fetchallProductVariantsBycatId(categoryId);
-    console.log('akdam karak prod variants__',response)
-    dispatch(storeAllProductVariantsByCat(response.data))
+export const fetchAllProductVariantByCategoryId =
+  (categoryId) => async (dispatch) => {
+    try {
+      const response = await fetchallProductVariantsBycatId(categoryId);
 
-    return {
-      success: true,
-      data: response,
-    };
-  } catch (err) {
-      dispatch(globalLoaderClose());
-    return {
-      success: false,
-      message:
-        err?.response?.data?.message ||
-        err?.message ||
-        "Unable to fetch Departments",
-    };
-  }finally{
-    dispatch(globalLoaderClose());
-  }
-};
+      dispatch(storeAllProductVariantsByCat(response.data));
+
+      return {
+        success: true,
+        data: response,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        message:
+          err?.response?.data?.message ||
+          err?.message ||
+          "Unable to fetch product variants",
+      };
+    }
+  };
 
 export const fetchBrowserByDeptId = (deptId) => async (dispatch) => {
   try {
@@ -102,31 +98,27 @@ export const fetchBrowserByDeptId = (deptId) => async (dispatch) => {
   }
 };
 
-export const fetchProductVariantBySubCategory = (subcategoryId) => async (dispatch) => {
-  try {
-    //   dispatch(storeEmailId(payload));
-    dispatch(globalLoaderOpen());
-    const response = await fetchVaraintBySubcategoryId(subcategoryId);
-    console.log('akdam karak__',response)
-    dispatch(storeProductVariantSubcat(response.data))
+export const fetchProductVariantBySubCategory =
+  (subcategoryId) => async (dispatch) => {
+    try {
+      const response = await fetchVaraintBySubcategoryId(subcategoryId);
 
-    return {
-      success: true,
-      data: response,
-    };
-  } catch (err) {
-      dispatch(globalLoaderClose());
-    return {
-      success: false,
-      message:
-        err?.response?.data?.message ||
-        err?.message ||
-        "Unable to fetch Departments",
-    };
-  }finally{
-    dispatch(globalLoaderClose());
-  }
-};
+      dispatch(storeProductVariantSubcat(response.data));
+
+      return {
+        success: true,
+        data: response,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        message:
+          err?.response?.data?.message ||
+          err?.message ||
+          "Unable to fetch product variants",
+      };
+    }
+  };
 
 export const fetchProductVariantByProductandVariantId = (productId,VariantId) => async (dispatch) => {
   try {

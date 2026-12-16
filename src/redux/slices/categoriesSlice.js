@@ -24,6 +24,8 @@ const initialState = {
   allProductVariant:[],
   availableUser: null,
   emailId: null,
+  subcategoryId:null,
+  categoryId:null
 };
 
 const categorySlice = createSlice({
@@ -84,6 +86,7 @@ const categorySlice = createSlice({
     },
     storeProductVariantSubcat: (state, action) =>{
        state.productVariantBySubCat = action.payload?.variants
+       state.subcategoryId = action.payload?.subcategoryId
         state.allProductVariantsList = []
          state.allProductVariant = []
     },
@@ -92,6 +95,7 @@ const categorySlice = createSlice({
     },
     storeAllProductVariantsByCat: (state,action)=>{
         state.allProductVariantsList = action.payload?.variants
+        state.categoryId = action.payload?.categoryId
          state.allProductVariant = []
         state.productVariantBySubCat = []
     },

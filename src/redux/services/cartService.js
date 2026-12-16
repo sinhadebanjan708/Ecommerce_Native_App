@@ -151,17 +151,17 @@ const session = await getAuthSession();
 
 //   console.log("view all add address", payload);
 
-  if (!session?.accessToken) {
-    throw new Error("Access token not found. Please login again.");
-  }
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
   const response = await axiosInstance.put(
     `/customer/cart/items/${itemId}`, {quantity:quantity,size:size},
-     {
-      headers: {
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-    }
+    //  {
+    //   headers: {
+    //     Authorization: `Bearer ${session.accessToken}`,
+    //     "Content-Type": "application/json",
+    //   },
+    // }
   );
 
   return response.data;

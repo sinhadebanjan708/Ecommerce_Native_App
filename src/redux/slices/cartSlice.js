@@ -36,7 +36,7 @@ const cartSlice = createSlice({
   reducers: {
 
     storeAllCartItems: (state, action) => {
-      state.allCartItemsList = action.payload.items;
+      state.allCartItemsList = action.payload?.items;
       state.totalAmount = action.payload.subtotal;
       state.totalQuantity = action.payload.total_quantity;
       state.totalItems = action.payload.total_items;

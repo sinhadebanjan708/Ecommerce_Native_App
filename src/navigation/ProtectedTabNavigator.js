@@ -246,11 +246,11 @@ function ShopStack() {
         component={ShopFrontScreen}
       />
 
-      <Stack.Screen
+      {/* <Stack.Screen
         name="ShopFrontScreen"
         component={ShopFrontScreen}
         options={{ animation: "slide_from_right" }}
-      />
+      /> */}
 
       <Stack.Screen
         name="BrowseSubcategoryScreen"

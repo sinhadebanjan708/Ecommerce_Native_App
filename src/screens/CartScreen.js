@@ -114,6 +114,8 @@ React.useEffect(()=>{
   React.useEffect(()=>{
     if(allCartItemsList && allCartItemsList.length > 0){
         setCartItems(allCartItemsList)
+    }else{
+        setCartItems([])
     }
   },[allCartItemsList])
   console.log('cart items list__',wishlistItemsReducer,wishlistItems)
@@ -162,34 +164,112 @@ React.useEffect(()=>{
   if (loading) {
   return <CartSkeleton />;
 }
-  const updateQuantity = (variant, action) => {
-    console.log('variant__',variant.id)
-    let nextQuantity1 =
-          action === "increase"
-            ? variant.quantity + 1
-            : variant.quantity - 1;
-    if(action == "increases"){
-        dispatch(actions.updateCartQuantityandSize(Math.max(1, nextQuantity1),variant.variant.size,variant.id))
-    }else{
-        dispatch(actions.updateCartQuantityandSize(Math.max(1, nextQuantity1),variant.variant.size,variant.id))
+const updateQuantity = async (variant, action) => {
+  console.log("variant__", variant.id);
+
+  const nextQuantity =
+    action === "increase"
+      ? variant.quantity + 1
+      : variant.quantity - 1;
+
+  // Quantity reaches zero: delete item and stop execution
+  if (nextQuantity <= 0) {
+    try {
+      await dispatch(
+        actions.deleteCartlistItem(variant.id)
+      ).unwrap();
+
+      setCartItems((previous) =>
+        previous.filter((item) => item.id !== variant.id)
+      );
+    } catch (error) {
+      console.log("Failed to delete wishlist item:", error);
     }
-    setCartItems((previous) =>
-      previous.map((item) => {
-        if (item.id !== variant.id) return item;
-         const nextQuantity =
-          action === "increase"
-            ? variant.quantity + 1
-            : variant.quantity - 1;
-       
 
-        return {
-          ...variant,
-          quantity: Math.max(1, nextQuantity),
-        };
-      })
+    return; // Important: prevents the quantity API from executing
+  }
+
+  // Increase quantity
+  if (action === "increase") {
+    await dispatch(
+      actions.updateCartQuantityandSize(
+        nextQuantity,
+        variant.variant.size,
+        variant.id
+      )
     );
-  };
+  } else {
+    // Decrease quantity
+    await dispatch(
+      actions.updateCartQuantityandSize(
+        nextQuantity,
+        variant.variant.size,
+        variant.id
+      )
+    );
+  }
 
+  setCartItems((previous) =>
+    previous.map((item) =>
+      item.id === variant.id
+        ? { ...item, quantity: nextQuantity }
+        : item
+    )
+  );
+};
+// const updateQuantity = async (variant, action) => {
+//   const nextQuantity =
+//     action === "increases"
+//       ? variant.quantity + 1
+//       : variant.quantity - 1;
+
+//   // If quantity decreases from 1 to 0, delete wishlist item
+//   if (action !== "increases" && nextQuantity === 0) {
+//     try {
+//       await dispatch(
+//         actions.deleteCartlistItem(variant.id)
+//       )
+
+//       setCartItems((previous) =>
+//         previous.filter((item) => item.id !== variant.id)
+//       );
+//     } catch (error) {
+//       console.log("Wishlist item deletion failed:", error);
+//     }
+
+//     return;
+//   }
+
+//   // Increase quantity API
+//   if (action === "increases") {
+//     dispatch(
+//       actions.updateCartQuantityandSize(
+//         Math.max(1, nextQuantity),
+//         variant.variant.size,
+//         variant.id
+//       )
+//     );
+//   } 
+//   // Decrease quantity API
+//   else {
+//     dispatch(
+//       actions.updateCartQuantityandSize(
+//         Math.max(1, nextQuantity),
+//         variant.variant.size,
+//         variant.id
+//       )
+//     );
+//   }
+
+//   // Update local state
+//   setCartItems((previous) =>
+//     previous.map((item) =>
+//       item.id === variant.id
+//         ? { ...item, quantity: Math.max(1, nextQuantity) }
+//         : item
+//     )
+//   );
+// };
   const removeCartItem = (id) => {
       dispatch(actions.deleteCartlistItem(id))
       setCartItems((previous) =>

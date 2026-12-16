@@ -206,9 +206,7 @@ const extractVariants = (response) => {
 const BrowseSubcategoryScreen = ({ route, navigation }) => {
 
  const {
-  categoryId,
   categoryName,
-  subcategoryId,
   subcategoryName,
   slug,
 } = route.params ?? {};
@@ -229,6 +227,12 @@ const collectionTitle =
   );
    const productVariantByProdId = useSelector(
     (state) => state.category.allProductVariant
+  );
+  const categoryId = useSelector(
+    (state) => state.category.categoryId
+  );
+  const subcategoryId = useSelector(
+    (state) => state.category.subcategoryId
   );
 // allProductVariantsList
 
@@ -431,20 +435,36 @@ console.log('damas__',sortedProducts)
   // WISHLIST
   // ====================================================
 
-  const toggleWishlist = useCallback(async(item) => {
-    console.log('vaiant browse screen',item.selectedVariant.id)
-    const response = await dispatch(actions.addItemstoWishlist(item.selectedVariant.id))
-    setWishlist((previous) => {
+const toggleWishlist = useCallback(async (item) => {
+  try {
+    console.log("1. WISHLIST ICON PRESSED", item.id);
 
-      return previous.includes(item.id)
+    const variantId = item?.selectedVariant?.id;
 
-        ? previous.filter((id) => id !== item.id)
+    if (!variantId) {
+      console.log("Variant ID missing");
+      return;
+    }
+    console.log('tuti',categoryId,subcategoryId)
+    const response = await dispatch(
+      actions.addItemstoWishlist(
+        variantId,
+        categoryId,
+        subcategoryId
+      )
+    );
 
-        : [...previous, item.id];
+    console.log("2. WISHLIST API COMPLETED", response);
 
-    });
+    if (!response?.success) {
+      console.log("Wishlist update failed:", response?.message);
+      return;
+    }
 
-  }, []);
+  } catch (error) {
+    console.log("Wishlist toggle error:", error);
+  }
+}, [dispatch, categoryId, subcategoryId]);
 
 
   // ====================================================
@@ -667,8 +687,8 @@ navigation.navigate("Shop", {
 };
 
   const renderProduct = ({ item }) => {
-
-    const isWishlisted = wishlist.includes(item.id);
+      const isWishlisted = item.selectedVariant.wishlistSelected;
+      console.log('jagan__',isWishlisted)
 
     const selectedVariant = item.selectedVariant;
 
@@ -765,27 +785,20 @@ navigation.navigate("Shop", {
 
           {/* WISHLIST */}
 
-          <TouchableOpacity
+            <TouchableOpacity
             style={styles.wishlistButton}
-            onPress={() => toggleWishlist(item)}
+            onPress={(event) => {
+                event.stopPropagation();
+                toggleWishlist(item);
+            }}
             activeOpacity={0.8}
-          >
-
+            >
             <Ionicons
-              name={
-                isWishlisted
-                  ? "heart"
-                  : "heart-outline"
-              }
-              size={21}
-              color={
-                isWishlisted
-                  ? "#C51D23"
-                  : "#171717"
-              }
+                name={isWishlisted ? "heart" : "heart-outline"}
+                size={21}
+                color={isWishlisted ? "#C51D23" : "#171717"}
             />
-
-          </TouchableOpacity>
+            </TouchableOpacity>
 
 
           {/* QUICK ADD */}

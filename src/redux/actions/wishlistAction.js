@@ -3,7 +3,7 @@ import {
 createWishlistItem,
 fetchWishlistItemService,
 addtoCartService,
-deleteWishlistItemService
+deleteWishlistItemService,
 } from "../services/wishlistService";
 
 import {
@@ -21,40 +21,70 @@ import {
   globalLoaderClose,
 } from "../slices/globalSlice";
 import { fetchAllCartItems } from "./cartAction";
+import { fetchAllProductVariantByCategoryId , fetchProductVariantBySubCategory } from "./categoriesAction";
 
 // Send OTP
-export const addItemstoWishlist = (variantId) => async (dispatch) => {
+export const addItemstoWishlist = (
+  variantId,
+  categoryId,
+  subcategoryId
+) => async (dispatch) => {
+  dispatch(globalLoaderOpen());
+
   try {
-    //   dispatch(storeEmailId(payload));
-    dispatch(globalLoaderOpen());
     const response = await createWishlistItem(variantId);
-    await dispatch(fetchAllWishlistItems())
-    console.log('wish list created Item__',response)
-    // dispatch(storeAllProducts(response.data))
-     dispatch(
-        globalSnackOpen({
+
+    const refreshPromises = [
+      dispatch(fetchAllWishlistItems()),
+    ];
+
+    if (subcategoryId) {
+      refreshPromises.push(
+        dispatch(fetchProductVariantBySubCategory(subcategoryId))
+      );
+    } else if (categoryId) {
+      refreshPromises.push(
+        dispatch(fetchAllProductVariantByCategoryId(categoryId))
+      );
+    }
+
+    await Promise.all(refreshPromises);
+    const results = await Promise.all(refreshPromises);
+
+const failedRequest = results.find(
+  (result) => !result?.success
+);
+
+if (failedRequest) {
+  throw new Error(failedRequest.message);
+}
+    dispatch(
+      globalSnackOpen({
         type: "success",
         message: response?.message,
         showButton: false,
         autoClose: true,
         duration: 2000,
-        })
-  );
+      })
+    );
 
     return {
       success: true,
       data: response,
     };
+
   } catch (err) {
-      dispatch(globalLoaderClose());
+    console.log("Add wishlist error:", err);
+
     return {
       success: false,
       message:
         err?.response?.data?.message ||
         err?.message ||
-        "Unable to fetch Departments",
+        "Unable to add item to wishlist",
     };
-  }finally{
+
+  } finally {
     dispatch(globalLoaderClose());
   }
 };
@@ -182,31 +212,31 @@ export const fetchBrowserByDeptId = (deptId) => async (dispatch) => {
   }
 };
 
-export const fetchProductVariantBySubCategory = (subcategoryId) => async (dispatch) => {
-  try {
-    //   dispatch(storeEmailId(payload));
-    dispatch(globalLoaderOpen());
-    const response = await fetchVaraintBySubcategoryId(subcategoryId);
-    console.log('akdam karak__',response)
-    dispatch(storeProductVariantSubcat(response.data))
+// export const fetchProductVariantBySubCategory = (subcategoryId) => async (dispatch) => {
+//   try {
+//     //   dispatch(storeEmailId(payload));
+//     dispatch(globalLoaderOpen());
+//     const response = await fetchVaraintBySubcategoryId(subcategoryId);
+//     console.log('akdam karak__',response)
+//     dispatch(storeProductVariantSubcat(response.data))
 
-    return {
-      success: true,
-      data: response,
-    };
-  } catch (err) {
-      dispatch(globalLoaderClose());
-    return {
-      success: false,
-      message:
-        err?.response?.data?.message ||
-        err?.message ||
-        "Unable to fetch Departments",
-    };
-  }finally{
-    dispatch(globalLoaderClose());
-  }
-};
+//     return {
+//       success: true,
+//       data: response,
+//     };
+//   } catch (err) {
+//       dispatch(globalLoaderClose());
+//     return {
+//       success: false,
+//       message:
+//         err?.response?.data?.message ||
+//         err?.message ||
+//         "Unable to fetch Departments",
+//     };
+//   }finally{
+//     dispatch(globalLoaderClose());
+//   }
+// };
 
 export const fetchProductVariantByProductandVariantId = (productId,VariantId) => async (dispatch) => {
   try {

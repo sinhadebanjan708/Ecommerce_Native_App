@@ -72,6 +72,13 @@ axiosInstance.interceptors.request.use(
         config.headers["X-Guest-Id"] = guestId;
       }
     }
+      if (config.url?.includes("/customer/products")) {
+      const guestId = await SecureStore.getItemAsync(GUEST_ID_KEY);
+
+      if (guestId) {
+        config.headers["X-Guest-Id"] = guestId;
+      }
+    }
         if (config.url?.includes("/customer/wishlist")) {
       const guestId = await SecureStore.getItemAsync(GUEST_ID_KEY);
 
