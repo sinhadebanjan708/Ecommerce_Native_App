@@ -40,12 +40,44 @@ const processQueue = (error, token = null) => {
 };
 
 // Attach access token to every request
+// axiosInstance.interceptors.request.use(
+//   async (config) => {
+//     const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+
+//     if (token) {
+//       config.headers.Authorization = `Bearer ${token}`;
+//     }
+
+//     return config;
+//   },
+//   (error) => Promise.reject(error)
+// );
+
+
+const GUEST_ID_KEY = "guest-id";
+
 axiosInstance.interceptors.request.use(
   async (config) => {
     const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    // Attach guest ID only to cart requests
+    if (config.url?.includes("/customer/cart")) {
+      const guestId = await SecureStore.getItemAsync(GUEST_ID_KEY);
+
+      if (guestId) {
+        config.headers["X-Guest-Id"] = guestId;
+      }
+    }
+        if (config.url?.includes("/customer/wishlist")) {
+      const guestId = await SecureStore.getItemAsync(GUEST_ID_KEY);
+
+      if (guestId) {
+        config.headers["X-Guest-Id"] = guestId;
+      }
     }
 
     return config;
@@ -74,6 +106,13 @@ axiosInstance.interceptors.response.use(
     if (originalRequest.url?.includes("/auth/refresh-token")) {
       return Promise.reject(error);
     }
+
+    if (
+        originalRequest.skipAuthRefresh ||
+        originalRequest.url?.includes("/auth/refresh-token")
+      ) {
+        return Promise.reject(error);
+      }
 
     // If another request is already refreshing, wait for it
     if (isRefreshing) {

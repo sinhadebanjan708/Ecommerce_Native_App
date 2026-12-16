@@ -20,6 +20,7 @@ import {
   globalLoaderOpen,
   globalLoaderClose,
 } from "../slices/globalSlice";
+import { fetchAllCartItems } from "./cartAction";
 
 // Send OTP
 export const addItemstoWishlist = (variantId) => async (dispatch) => {
@@ -27,6 +28,7 @@ export const addItemstoWishlist = (variantId) => async (dispatch) => {
     //   dispatch(storeEmailId(payload));
     dispatch(globalLoaderOpen());
     const response = await createWishlistItem(variantId);
+    await dispatch(fetchAllWishlistItems())
     console.log('wish list created Item__',response)
     // dispatch(storeAllProducts(response.data))
      dispatch(
@@ -90,7 +92,7 @@ export const addtoCart = (variantId) => async (dispatch) => {
     //   dispatch(storeEmailId(payload));
     dispatch(globalLoaderOpen());
     const response = await addtoCartService(variantId);
-    dispatch(fetchAllWishlistItems())
+    dispatch(fetchAllCartItems())
     console.log('wishlist data__',response)
     // dispatch(storeAllWishlistItems(response.items))
          dispatch(

@@ -265,7 +265,6 @@ console.log('wishlists___',wishlistItems,wishlist)
     try {
     //   const response = await addToBag(item);
       const response = await dispatch(actions.addtoCart(item.id));
-      await dispatch(actions.fetchAllCartItems())
 
       if (response.success) {
         showNotice(`${item.name} added to bag`);
@@ -951,6 +950,7 @@ variantValue: {
   // CONTENT
 
   scrollContent: {
+    marginTop:25,
     paddingBottom: 25,
   },
 

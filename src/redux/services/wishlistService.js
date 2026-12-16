@@ -115,17 +115,17 @@ const session = await getAuthSession();
 
 //   console.log("view all add address", payload);
 
-  if (!session?.accessToken) {
-    throw new Error("Access token not found. Please login again.");
-  }
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
   const response = await axiosInstance.post(
     `/customer/wishlist/items`, { "variant_id" : variantId},
-     {
-      headers: {
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-    }
+    //  {
+    //   headers: {
+    //     Authorization: `Bearer ${session.accessToken}`,
+    //     "Content-Type": "application/json",
+    //   },
+    // }
   );
 
   return response.data;
@@ -136,17 +136,17 @@ const session = await getAuthSession();
 
 //   console.log("view all add address", payload);
 
-  if (!session?.accessToken) {
-    throw new Error("Access token not found. Please login again.");
-  }
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
   const response = await axiosInstance.get(
     `/customer/wishlist`, 
-     {
-      headers: {
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-    }
+    //  {
+    //   headers: {
+    //     Authorization: `Bearer ${session.accessToken}`,
+    //     "Content-Type": "application/json",
+    //   },
+    // }
   );
 
   return response.data;
@@ -157,17 +157,17 @@ const session = await getAuthSession();
 
 //   console.log("view all add address", payload);
 
-  if (!session?.accessToken) {
-    throw new Error("Access token not found. Please login again.");
-  }
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
   const response = await axiosInstance.post(
     `/customer/wishlist/items/${variantId}/move-to-cart`, 
-     {
-      headers: {
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-    }
+    //  {
+    //   headers: {
+    //     Authorization: `Bearer ${session.accessToken}`,
+    //     "Content-Type": "application/json",
+    //   },
+    // }
   );
 
   return response.data;
@@ -231,17 +231,17 @@ export const deleteWishlistItemService = async (id) => {
 
 //   console.log("view all add address", payload);
 
-  if (!session?.accessToken) {
-    throw new Error("Access token not found. Please login again.");
-  }
+//   if (!session?.accessToken) {
+//     throw new Error("Access token not found. Please login again.");
+//   }
   const response = await axiosInstance.delete(
     `/customer/wishlist/items/${id}`, 
-     {
-      headers: {
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "application/json",
-      },
-    }
+    //  {
+    //   headers: {
+    //     Authorization: `Bearer ${session.accessToken}`,
+    //     "Content-Type": "application/json",
+    //   },
+    // }
   );
 
   return response.data;

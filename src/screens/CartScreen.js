@@ -12,7 +12,7 @@ import {
   StatusBar,
   SafeAreaView,
 } from "react-native";
-
+import { getAuthSession } from "../utils/authStorage";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useDispatch, useSelector } from "react-redux";
 import * as actions from "../redux/actions"
@@ -106,6 +106,8 @@ useFocusEffect(
 React.useEffect(()=>{
     if(wishlistItemsReducer && wishlistItemsReducer.length > 0){
         setWishlistItems(wishlistItemsReducer)
+    }else{
+        setWishlistItems([])
     }
   },[wishlistItemsReducer])
 
@@ -195,8 +197,8 @@ React.useEffect(()=>{
     );
   };
 
-  const moveToBag = (item) => {
-
+  const moveToBag = async (item) => {
+    await dispatch(actions.addtoCart(item.id));
     setCartItems((previous) => {
       const existing = previous.find(
         (cartItem) => cartItem.id === item.id
@@ -232,6 +234,7 @@ React.useEffect(()=>{
   };
 
   const removeWishlistItem = (id) => {
+    
     setWishlistItems((previous) =>
       previous.filter((item) => item.id !== id)
     );
@@ -372,6 +375,53 @@ React.useEffect(()=>{
     </View>
   };
 
+  const handleProceedToCheckout = async () => {
+  try {
+    const session = await getAuthSession();
+
+    // Check login status
+    const isLoggedIn = Boolean(
+      session?.accessToken && session?.refreshToken
+    );
+
+    // Support the existing user/session field names
+    const userInformation =
+      session?.userInformation ||
+      session?.user ||
+      session?.loggedInUser;
+
+    const address = session?.address;
+
+    const hasUserInformation =
+      userInformation &&
+      typeof userInformation === "object" &&
+      Object.keys(userInformation).length > 0;
+
+    const hasAddress =
+      address &&
+      typeof address === "object" &&
+      Object.keys(address).length > 0;
+
+    // Logged in + user information + address available
+    if (isLoggedIn && hasUserInformation && hasAddress) {
+      navigation.navigate("Bag", {
+        screen: "CheckoutReviewScreen",
+      });
+    } else {
+      // Not logged in or missing user/address information
+      navigation.navigate("Bag", {
+        screen: "NewUserSaveAddressScreen",
+      });
+    }
+  } catch (error) {
+    console.log("Checkout session error:", error);
+
+    // If session cannot be read, don't bypass address collection
+    navigation.navigate("Bag", {
+      screen: "NewUserSaveAddressScreen",
+    });
+  }
+};
   // --------------------------------------------------
   // WISHLIST CARD
   // --------------------------------------------------
@@ -456,59 +506,7 @@ React.useEffect(()=>{
         backgroundColor="#F8F8FA"
       />
 
-      {/* HEADER */}
-
-      {/* <View style={styles.header}>
-        <View style={styles.headerSide} />
-
-        <Text style={styles.headerTitle}>
-          Shopping{"\n"}Bag
-        </Text>
-
-        <View style={styles.headerActions}>
-          <Pressable
-            style={styles.headerIcon}
-            onPress={() => {}}
-          >
-            <Ionicons
-              name="search-outline"
-              size={22}
-              color="#171717"
-            />
-          </Pressable>
-
-          <Pressable
-            style={styles.headerIcon}
-            onPress={() => {}}
-          >
-            <Ionicons
-              name="notifications-outline"
-              size={23}
-              color="#171717"
-            />
-
-            {notificationCount > 0 && (
-              <View style={styles.notificationDot} />
-            )}
-          </Pressable>
-
-          <View style={styles.profileAvatar}>
-            <Ionicons
-              name="person"
-              size={21}
-              color="#777"
-            />
-          </View>
-        </View>
-      </View> */}
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* EXPRESS SHIPPING */}
-
-        <View style={styles.shippingCard}>
+         <View style={styles.shippingCard}>
           <View style={styles.shippingTitleRow}>
             <View style={styles.shippingTitle}>
               <Ionicons
@@ -564,6 +562,13 @@ React.useEffect(()=>{
             </Text>
           </View>
         </View>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* EXPRESS SHIPPING */}
+
+       
 
         {/* BAG TITLE */}
 
@@ -768,6 +773,18 @@ React.useEffect(()=>{
 
           <View style={styles.wishlistGrid}>
             {wishlistItems.map(renderWishlistItem)}
+            {wishlistItems.length === 0 && (
+                <View
+                    style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    paddingVertical: 40,
+                    }}
+                >
+                    <Text>No Saved Variants Found</Text>
+                </View>
+                )}
           </View>
         </View>
 
@@ -833,9 +850,7 @@ React.useEffect(()=>{
             cartItems.length === 0 && styles.disabledCheckout,
           ]}
           disabled={cartItems.length === 0}
-          onPress={() =>
-            navigation?.navigate("Checkout")
-          }
+          onPress={handleProceedToCheckout}
         >
           <Text style={styles.checkoutButtonText}>
             Proceed to Checkout
@@ -924,19 +939,22 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 6,
     paddingBottom: 15,
-    marginTop:25
+    marginTop:0
   },
 
   // SHIPPING
 
-  shippingCard: {
-    backgroundColor: "#F0F0F2",
-    borderRadius: 27,
-    padding: 13,
-    marginBottom: 17,
-  },
+shippingCard: {
+  backgroundColor: "#F0F0F2",
+  borderRadius: 27,
+  padding: 13,
+  marginTop:35,
+  margin:13,
+//   marginBottom: 17,
+
+},
 
   shippingTitleRow: {
     flexDirection: "row",

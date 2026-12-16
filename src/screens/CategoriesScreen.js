@@ -327,7 +327,7 @@ const renderCategory = ({ item }) => {
       <StatusBar barStyle="dark-content" backgroundColor="#F8F8FA" />
 
       {/* Header */}
-      <View style={styles.header}>
+      {/* <View style={styles.header}>
         <Text style={styles.headerTitle}>Categories</Text>
 
         <Pressable>
@@ -341,13 +341,13 @@ const renderCategory = ({ item }) => {
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>E</Text>
         </View>
-      </View>
+      </View> */}
+        {renderDepartmentTabs()}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {renderDepartmentTabs()}
 
         {/* Search */}
         <View style={styles.searchContainer}>
@@ -466,6 +466,7 @@ const renderCategory = ({ item }) => {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    marginTop:27,
     backgroundColor: "#F8F8FA",
   },
   // Category image
@@ -673,7 +674,8 @@ emptyText: {
     backgroundColor: "#E9E9EB",
     padding: 4,
     flexDirection: "row",
-    marginBottom: 18,
+    marginBottom: 8,
+    marginTop:7
   },
   departmentTab: {
     flex: 1,

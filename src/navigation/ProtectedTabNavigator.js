@@ -25,6 +25,9 @@ import ProductVariantScreen from "../screens/ProductVariantScreen";
 import SavedAddressesScreen from "../screens/SavedAddresses";
 import ShopFrontScreen from "../screens/ShopFrontScreen";
 import WishlistScreen from "../screens/WishlistScreen";
+import CheckoutReviewScreen from "../screens/CheckoutOrderSummaryScreen";
+import CheckoutLoginScreen from "../screens/CheckoutLoginScreen";
+import NewUserSaveAddressScreen from "../screens/NewUserSaveAddressScreen";
 import { useSelector } from "react-redux";
 import GlobalHeader from "../utils/GlobalHeader";
 const Tab = createBottomTabNavigator();
@@ -198,6 +201,28 @@ function BrowseStack() {
 //   );
 // }
 
+function BagStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="BagHome" component={CartScreen} />
+      <Stack.Screen
+        name="CheckoutReviewScreen"
+        component={CheckoutReviewScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+      <Stack.Screen
+        name="CheckoutLoginScreen"
+        component={CheckoutLoginScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+       <Stack.Screen
+        name="NewUserSaveAddressScreen"
+        component={NewUserSaveAddressScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+    </Stack.Navigator>
+  );
+}
 function ShopStack() {
   return (
      <Stack.Navigator
@@ -237,6 +262,15 @@ function ShopStack() {
         component={ProductVariantScreen}
         options={{ animation: "slide_from_right" }}
       />
+      <Stack.Screen
+        name="CheckoutReviewScreen"
+        component={CheckoutReviewScreen}
+        options={{ animation: "slide_from_right" }}
+      />
+
+     
+      
+      {/* CheckoutReviewScreen */}
     </Stack.Navigator>
   );
 }
@@ -295,14 +329,14 @@ export default function ProtectedTabNavigator() {
         }}
       />
 
-      <Tab.Screen
-        name="Bag"
-        component={CartScreen}
-        options={{
-          tabBarLabel: "BAG",
-          tabBarBadge: cartItemsCount || 0,
-        }}
-      />
+          <Tab.Screen
+          name="Bag"
+          component={BagStack}          // was CartScreen
+          options={{
+            tabBarLabel: "BAG",
+            tabBarBadge: cartItemsCount || 0,
+          }}
+        />
 
       <Tab.Screen
         name="Account"

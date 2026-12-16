@@ -27,6 +27,7 @@ import {
   TABS,
   TRENDING,
 } from '../data/data';
+import * as SecureStore from "expo-secure-store";
 import * as actions from "../redux/actions"
 import { useDispatch , useSelector} from 'react-redux';
 const { lookbookW, lookbookH, tileW, tileH, designerSize, tabBarH } = layout;
@@ -460,6 +461,7 @@ export default function ShopFrontScreen({
   onLookbookPress,
   onTabChange,
 }) {
+    const GUEST_ID_KEY = "guest-id";
    const dispatch = useDispatch()
     const departmentCategoryList = useSelector(
       (state) => state.category.departmentList
@@ -471,14 +473,35 @@ export default function ShopFrontScreen({
   const [gender, setGender] = useState(1);
   const insets = useSafeAreaInsets();
   const bottomSpace = tabBarH + insets.bottom;
+ const [guestId, setGuestId] = useState(null);
   console.log('all product list__', productList,departmentCategoryList)
-
   React.useEffect(() => {
+     console.log("Browse screen mounted");
      dispatch(actions.fetchAllProducts())
      dispatch(actions.fetchAllSubcategorylist())
   }, [dispatch])
 
+
+
+useEffect(() => {
+  const loadGuestId = async () => {
+    try {
+      const storedGuestId = await SecureStore.getItemAsync(GUEST_ID_KEY);
+
+      setGuestId(storedGuestId);
+
+      console.log("Stored Guest ID:", storedGuestId);
+    } catch (error) {
+      console.log("Unable to retrieve Guest ID:", error);
+    }
+  };
+
+  loadGuestId();
+}, []);
+  
+
   React.useEffect(() => {
+     console.log("Selected gender:", gender);
     if(gender){
         dispatch(actions.fetchBrowserByDeptId(gender))
     }

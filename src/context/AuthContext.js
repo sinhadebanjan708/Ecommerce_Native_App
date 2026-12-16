@@ -86,7 +86,7 @@ import {
   getAuthSession,
   clearAuthSession,
 } from "../utils/authStorage";
-
+import { getOrCreateGuestId } from "../redux/services/guestSessionService";
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
@@ -117,7 +117,41 @@ export const AuthProvider = ({ children }) => {
 
     bootstrapAuth();
   }, []);
+  useEffect(() => {
+  const bootstrapAuth = async () => {
+    try {
+      const savedSession = await getAuthSession();
 
+      if (
+        savedSession?.accessToken &&
+        savedSession?.refreshToken
+      ) {
+        // Existing authenticated customer
+        setSession(savedSession);
+        setIsAuthenticated(true);
+      } else {
+        // No authenticated customer: restore or create guest session
+        await getOrCreateGuestId();
+      }
+    } catch (error) {
+      console.log("Session restoration failed:", error);
+
+      await clearAuthSession();
+
+      // Start or restore guest session
+      try {
+        await getOrCreateGuestId();
+      } catch (guestError) {
+        console.log("Guest session initialization failed:", guestError);
+      }
+    } finally {
+      setIsBootstrapping(false);
+    }
+  };
+
+  bootstrapAuth();
+}, []);
+  
   // Login
   const login = async (newSession) => {
     await saveAuthSession(newSession);
@@ -127,6 +161,20 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Logout
+// const logout = async () => {
+//   try {
+//     await clearAuthSession();
+
+//     setSession(null);
+//     setIsAuthenticated(false);
+
+//     console.log("AuthContext: User logged out successfully");
+//   } catch (error) {
+//     console.log("AuthContext logout error:", error);
+//     throw error;
+//   }
+// };
+
 const logout = async () => {
   try {
     await clearAuthSession();
@@ -134,9 +182,12 @@ const logout = async () => {
     setSession(null);
     setIsAuthenticated(false);
 
-    console.log("AuthContext: User logged out successfully");
+    // Restore an existing guest ID or create a new one
+    await getOrCreateGuestId();
+
+    console.log("User logged out successfully");
   } catch (error) {
-    console.log("AuthContext logout error:", error);
+    console.log("Logout error:", error);
     throw error;
   }
 };

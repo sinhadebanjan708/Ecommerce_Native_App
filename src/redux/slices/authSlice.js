@@ -81,7 +81,9 @@ const authSlice = createSlice({
     storeEmailId: (state, action) => {
       state.emailId = action.payload;
     },
-
+    setGuestUserTrue:(state, action) => {
+      state.isGuest = action.payload
+    },
     logout: (state) => {
       state.session = null;
 
@@ -128,6 +130,7 @@ export const {
   logout,
   sessionExpired,
   clearAuthError,
+  setGuestUserTrue
 } = authSlice.actions;
 
 export default authSlice.reducer;

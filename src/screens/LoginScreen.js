@@ -24,8 +24,9 @@ import * as actions from "../redux/actions"
 import { useDispatch, useSelector } from "react-redux";
 import { loginUser } from "../redux/actions/authAction";
 import { globalLoaderClose,globalLoaderOpen } from "../redux/slices/globalSlice";
-import { loginSuccess } from "../redux/slices/authSlice";
+import { loginSuccess,setGuestUserTrue } from "../redux/slices/authSlice";
 import { globalAlertOpen } from "../redux/slices/notificationSlice";
+import { getOrCreateGuestId } from "../redux/services/guestSessionService";
 
 const LoginScreen = ({ onVerify, navigation }) => {
   const dispatch = useDispatch();
@@ -504,7 +505,16 @@ const verifyOtp = async () => {
       />
     </View>
   );
-
+const handleContinueAsGuest = async () => {
+  try {
+     const guestId = await getOrCreateGuestId();
+    console.log("Guest session started:", guestId);
+    dispatch(setGuestUserTrue({ type: "SET_GUEST", payload: true }));
+      // navigation.replace("MainTabs");
+  } catch (error) {
+    console.log("Unable to start guest session:", error);
+  }
+};
 
 return (
   <SafeAreaView style={styles.safeArea}>
@@ -725,6 +735,7 @@ return (
 
         <TouchableOpacity
           style={styles.guestButton}
+          onPress={handleContinueAsGuest}
           activeOpacity={0.8}
         >
           <Text style={styles.guestText}>Continue as Guest</Text>

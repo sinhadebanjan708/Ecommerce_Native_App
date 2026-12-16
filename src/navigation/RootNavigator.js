@@ -36,7 +36,7 @@ function PrivateNavigator() {
 export default function RootNavigator() {
   const [showIntro, setShowIntro] = useState(true);
 
-  const { isAuthenticated, isBootstrapping } = useSelector(
+  const { isAuthenticated,isGuest, isBootstrapping } = useSelector(
     (state) => state.auth
   );
 
@@ -54,7 +54,7 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer>
-      {isAuthenticated ? (
+      {isAuthenticated || isGuest ? (
         <>
         <PrivateNavigator />
         </>
