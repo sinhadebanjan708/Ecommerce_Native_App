@@ -372,7 +372,7 @@ const updateQuantity = async (variant, action) => {
 
   const renderCartItem = (item) => {
     const variant= item.variant
-    return <View style={styles.cartProductCard} key={variant.id}>
+    return <View style={styles.cartProductCard} key={item.id}>
       <ProductImage
         uri={item.images}
         tag={variant.tag}
@@ -508,9 +508,11 @@ const updateQuantity = async (variant, action) => {
 
   const renderWishlistItem = (item) => {
     console.log('wishlist item___',item)
-   return <View style={styles.wishlistCard} key={item.id}>
+   return <View style={styles.wishlistCard}
+    // key={item.variant?.id}
+    >
       <View style={styles.wishlistImageContainer}>
-        {item.variant.images ? (
+        {item?.variant?.images ? (
           <Image
             source={{
             uri: getImageUrl(item?.variant.images[0]?.image_url),
@@ -542,21 +544,21 @@ const updateQuantity = async (variant, action) => {
 
       <View style={styles.wishlistDetails}>
         <Text style={styles.wishlistBrand}>
-          {item.variant.sku}
+          {item?.variant?.sku}
         </Text>
         <Text style={styles.wishlistBrand}>
-          {item.variant.color}
+          {item?.variant?.color}
         </Text>
         <Text
           style={styles.wishlistName}
           numberOfLines={1}
         >
-          {item.productVariantName}
+          {item?.productVariantName}
         </Text>
 
         <View style={styles.wishlistBottom}>
           <Text style={styles.wishlistPrice}>
-            ₹{item.variant.sale_price}
+            ₹{item?.variant?.sale_price}
           </Text>
 
           <Pressable
@@ -836,7 +838,7 @@ const updateQuantity = async (variant, action) => {
               </Text>
 
               <Text style={styles.itemCount}>
-                ({wishlistItems.length})
+                ({wishlistItems?.length})
               </Text>
             </View>
 
@@ -852,7 +854,11 @@ const updateQuantity = async (variant, action) => {
           </View>
 
           <View style={styles.wishlistGrid}>
-            {wishlistItems.map(renderWishlistItem)}
+           {wishlistItems.map((item) => (
+                <React.Fragment key={String(item.id)}>
+                    {renderWishlistItem(item)}
+                </React.Fragment>
+                ))}
             {wishlistItems.length === 0 && (
                 <View
                     style={{

@@ -230,6 +230,7 @@ console.log('wishlists___',wishlistItems,wishlist)
   // --------------------------------------------------
 
   const handleRemoveItem = async (item) => {
+    console.log('gayab__',item)
     if (processingIds.includes(item.id)) return;
 
     setItemProcessing(item.id, true);
@@ -382,12 +383,12 @@ console.log('wishlists___',wishlistItems,wishlist)
 const renderWishlistItem = (item) => {
   const isProcessing = processingIds.includes(item.id);
   const variant = item.variant;
-  const productId = item.product.id;
-  const variantId = variant.id;
-    console.log('cutu',variant)
+  const productId = item.product?.id;
+  const variantId = variant?.id;
+    console.log('cutu',variant,item)
   return (
-    <Pressable
-  key={item.id}
+<Pressable
+//   key={item?.variant?.id}
   onPress={() => {
     navigation.navigate("Shop", {
   screen: "ProductVariantScreen",
@@ -406,7 +407,7 @@ const renderWishlistItem = (item) => {
       <View style={styles.imageWrapper}>
         <Image
           source={{
-            uri: getImageUrl(variant.images?.[0]?.image_url),
+            uri: getImageUrl(variant?.images?.[0]?.image_url),
           }}
           style={styles.productImage}
           resizeMode="cover"
@@ -430,7 +431,7 @@ const renderWishlistItem = (item) => {
       <View style={styles.productDetails}>
 
         <Text style={styles.brandText}>
-          {variant.sku}
+          {variant?.sku}
         </Text>
 
         <Text
@@ -444,7 +445,7 @@ const renderWishlistItem = (item) => {
           style={styles.productDescription}
           numberOfLines={1}
         >
-          {variant.description}
+          {variant?.description}
         </Text>
 
         {/* COLOR AND SIZE */}
@@ -454,14 +455,14 @@ const renderWishlistItem = (item) => {
           <View style={styles.variantInfoItem}>
             <Text style={styles.variantLabel}>COLOR</Text>
             <Text style={styles.variantValue}>
-              {variant.color || "N/A"}
+              {variant?.color || "N/A"}
             </Text>
           </View>
 
           <View style={styles.variantInfoItem}>
             <Text style={styles.variantLabel}>SIZE</Text>
             <Text style={styles.variantValue}>
-              {variant.size || "N/A"}
+              {variant?.size || "N/A"}
             </Text>
           </View>
 
@@ -470,7 +471,7 @@ const renderWishlistItem = (item) => {
         {/* PRICE */}
 
         <Text style={styles.productPrice}>
-          ₹{Number(variant.sale_price || 0).toFixed(2)}
+          ₹{Number(variant?.sale_price || 0).toFixed(2)}
         </Text>
 
       </View>
@@ -484,7 +485,7 @@ const renderWishlistItem = (item) => {
             styles.addButton,
             isProcessing && styles.disabledButton,
           ]}
-          disabled={isProcessing || variant.stock <= 0}
+          disabled={isProcessing || variant?.stock <= 0}
           onPress={() => handleAddToBag(item)}
           activeOpacity={0.85}
         >
@@ -780,11 +781,11 @@ const renderWishlistItem = (item) => {
             </TouchableOpacity>
           </View>          
           }
-        {wishlist && wishlist.length > 0 && (
-          <View style={styles.productList}>
-            {wishlist &&  wishlist.length > 0 && wishlist?.map(renderWishlistItem)}
-          </View>
-        )}
+       {wishlist?.map((item) => (
+            <View key={String(item?.id ?? item?.variant?.id)}>
+                {renderWishlistItem(item)}
+            </View>
+            ))}
 
         {/* DEMO CREATE ACTION */}
 

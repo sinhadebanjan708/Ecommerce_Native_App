@@ -3,27 +3,10 @@ import { createSlice } from "@reduxjs/toolkit";
 
 
 const initialState = {
-  session: null,
-
-  token: null,
-  refreshToken: null,
-
-  user: null,
-  loggedInUser: null,
-  variantDetails:[],
   wishlistItemsList: [],
-  permissions: [],
-  menus: [],
-  productVariantBySubCat:[],
-  isAuthenticated: false,
-  isBootstrapping: true,
-  allProductVariantsList:[],
-  status: "idle",
+  wishlistItemsCount: 0,
   loading: false,
   error: null,
-  wishlistItemsCount: 0,
-  availableUser: null,
-  emailId: null,
 };
 
 const wishlistSlice = createSlice({
@@ -39,23 +22,30 @@ const wishlistSlice = createSlice({
     setWishlistItemsCount: (state, action) => {
       state.wishlistItemsCount = action.payload;
     },
-    // storeProductVariantSubcat: (state, action) =>{
-    //    state.productVariantBySubCat = action.payload?.variants
-    // },
-    // storeAllProducts: (state,action)=>{
-    //     state.allProductList = action.payload.products
-    // },
-    // storeAllProductVariantsByCat: (state,action)=>{
-    //     state.allProductVariantsList = action.payload?.variants
-    // },
-    // storeProductVariantProdVariantId: (state,action)=>{
-    //     state.variantDetails = action.payload
-    // },
+    wishlistToggled: (state, action) => {
+      const { variantId, selected, item } = action.payload;
+      const id = Number(variantId);
+        console.log('dilruba dilnashi__',item,variantId)
+      if (selected) {
+        const exists = state.wishlistItemsList.some(
+          (e) => Number(e.variant_id) === id
+        );
+        if (!exists) {
+          state.wishlistItemsList.push(item ?? { variant_id: id });
+        }
+      } else {
+        state.wishlistItemsList = state.wishlistItemsList.filter(
+          (e) => Number(e.variant_id) !== id
+        );
+      }
+
+      state.wishlistItemsCount = state.wishlistItemsList.length;
+    },
   },
 });
 
 export const {
- storeAllWishlistItems,setWishlistItemsCount
+ storeAllWishlistItems,setWishlistItemsCount,wishlistToggled
 } = wishlistSlice.actions;
 
 export default wishlistSlice.reducer;

@@ -34,3 +34,9 @@ export const getCartItemsCount = async () => {
 
   return Number(count || 0);
 };
+
+// utils/ids.js
+export const toId = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};

@@ -1,6 +1,6 @@
 
 import { createSlice } from "@reduxjs/toolkit";
-
+import { wishlistToggled } from "./wishlistSlice"; 
 
 const initialState = {
   session: null,
@@ -27,59 +27,42 @@ const initialState = {
   subcategoryId:null,
   categoryId:null
 };
+// Lists can be a plain array or an API envelope, so handle every shape
+// that extractVariants() in your screen handles.
+const patchList = (list, variantId, selected) => {
+  if (!Array.isArray(list)) return;
+  list.forEach((v) => {
+    if (Number(v?.id) === variantId) v.wishlistSelected = selected;
+  });
+};
+
+const patchContainer = (container, variantId, selected) => {
+  if (!container) return;
+  if (Array.isArray(container)) {
+    patchList(container, variantId, selected);
+    return;
+  }
+  patchList(container.variants, variantId, selected);
+  patchList(container.data?.variants, variantId, selected);
+  patchList(container.data?.data?.variants, variantId, selected);
+  patchList(container.data, variantId, selected); // no-op unless it's an array
+};
 
 const categorySlice = createSlice({
   name: "auth",
   initialState,
 
   reducers: {
-    // loginSuccess: (state, action) => {
-    //   const session = action.payload;
+   extraReducers: (builder) => {
+    builder.addCase(wishlistToggled, (state, action) => {
+      const variantId = Number(action.payload.variantId);
+      const { selected } = action.payload;
 
-    //   state.session = session;
-    //     console.log('GTA 6',session)
-    //   state.token = session.accessToken;
-    //   state.refreshToken = session.refreshToken;
-    //   state.accessToken = session.accessToken;
-
-    //   state.user = session.user;
-    //   state.loggedInUser = session.user;
-
-    //   state.address = session.addresses;
-    //   state.permissions = session.permissions ?? [];
-    //   state.menus = session.menus ?? [];
-
-    //   state.isAuthenticated = true;
-    //   state.isBootstrapping = false;
-
-    //   state.status = "succeeded";
-    //   state.loading = false;
-    //   state.error = null;
-    // },
-
-    // restoreSessionSuccess: (state, action) => {
-    //   const session = action.payload;
-
-    //   state.session = session;
-
-    //   state.token = session?.accessToken ?? null;
-    //   state.refreshToken = session?.refreshToken ?? null;
-
-    //   state.user = session?.user ?? null;
-    //   state.loggedInUser = session?.user ?? null;
-
-    //   state.address = session?.address ?? null;
-    //   state.permissions = session?.permissions ?? [];
-    //   state.menus = session?.menus ?? [];
-
-    //   state.isAuthenticated = Boolean(session?.accessToken);
-    //   state.isBootstrapping = false;
-    // },
-
-    // checkUserAvailable: (state, action) => {
-    //   state.availableUser = action.payload;
-    // },
-
+      patchContainer(state.productVariantBySubCat, variantId, selected);
+      patchContainer(state.allProductVariantsList, variantId, selected);
+      patchContainer(state.allProductVariant, variantId, selected);
+    });
+  },
     storeDepartmentList: (state, action) => {
       state.departmentList = action.payload;
       state.loading = false;

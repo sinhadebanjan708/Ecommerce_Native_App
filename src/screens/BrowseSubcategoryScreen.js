@@ -1,6 +1,6 @@
 
-import React, { useMemo, useState, useCallback } from "react";
-
+import React, { useMemo, useState, useCallback ,useRef } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -211,8 +211,17 @@ const BrowseSubcategoryScreen = ({ route, navigation }) => {
   slug,
 } = route.params ?? {};
 const dispatch = useDispatch();
-const collectionTitle =
-  categoryName || subcategoryName || "All Products";
+
+const pendingRef = useRef(new Set());
+const [pendingIds, setPendingIds] = useState({});
+const wishlistItems= useSelector((state)=>state.wishlist?.wishlistItemsList);
+
+const wishlistVariantIds = useMemo(
+  () => new Set((wishlistItems ?? []).map((w) => Number(w.variant_id))),
+  [wishlistItems]
+);
+// const collectionTitle =
+//   categoryName || subcategoryName || "All Products";
 
 
   // ====================================================
@@ -253,6 +262,12 @@ const collectionTitle =
   const [filterCount] = useState(0);
 
   console.log('selected size__',selectedSizes)
+
+useFocusEffect(
+  React.useCallback(() => {
+    dispatch(actions.fetchAllWishlistItems());
+  }, [dispatch])
+);
   // ====================================================
   // EXTRACT VARIANTS
   // ====================================================
@@ -265,6 +280,11 @@ const collectionTitle =
 //     }
 
 //   }, [productVariantBySubCat, productVariantByCat]);
+console.log("SOURCES", {
+  sub: extractVariants(productVariantBySubCat).length,
+  prod: extractVariants(productVariantByProdId).length,
+  cat: extractVariants(productVariantByCat).length,
+});
 const variants = useMemo(() => {
   if (
     productVariantBySubCat?.length > 0
@@ -284,7 +304,7 @@ const variants = useMemo(() => {
   }
 
   return [];
-}, [productVariantByProdId,productVariantBySubCat, productVariantByCat]);
+}, [productVariantBySubCat, productVariantByCat,productVariantByProdId]);
 
   console.log('all varinats_',variants)
   console.log('all varinats by cat_',productVariantByCat)
@@ -434,39 +454,115 @@ console.log('damas__',sortedProducts)
   // ====================================================
   // WISHLIST
   // ====================================================
+// const toggleWishlist = useCallback(
+//   async (item) => {
+//     const variant = item?.selectedVariant;
+//     const variantId = variant?.id;
 
+//     if (!variantId) {
+//       console.log("Variant ID missing");
+//       return;
+//     }
+
+//     // Block double taps on the same variant
+//     if (pendingRef.current.has(variantId)) return;
+//     pendingRef.current.add(variantId);
+
+//     try {
+//       const isWishlisted = Boolean(variant.wishlistSelected);
+//       let response;
+
+//       if (isWishlisted) {
+//         const deleteItem = (wishlistItems ?? []).find(
+//           (ele) => Number(ele.variant_id) === Number(variantId)
+//         );
+
+//         if (!deleteItem?.id) {
+//           console.log("Wishlist item ID not found for variant:", variantId);
+//           return;
+//         }
+
+//         response = await dispatch(
+//           actions.deleteWishlistItem(deleteItem.id, variantId)
+//         );
+//       } else {
+//         response = await dispatch(actions.addItemstoWishlist(variantId));
+//       }
+
+//       if (!response?.success) {
+//         console.log("Wishlist operation failed:", response?.message);
+//       }
+//     } catch (error) {
+//       console.log("Wishlist toggle error:", error);
+//     } finally {
+//       pendingRef.current.delete(variantId);
+//     }
+//   },
+//   [dispatch, wishlistItems]
+// );
 const toggleWishlist = useCallback(async (item) => {
+ const variantId = item?.selectedVariant?.id;
   try {
-    console.log("1. WISHLIST ICON PRESSED", item.id);
-
-    const variantId = item?.selectedVariant?.id;
+    const variant = item?.selectedVariant;
+    const variantId = variant?.id;
 
     if (!variantId) {
       console.log("Variant ID missing");
       return;
     }
-    console.log('tuti',categoryId,subcategoryId)
-    const response = await dispatch(
-      actions.addItemstoWishlist(
-        variantId,
-        categoryId,
-        subcategoryId
-      )
-    );
+   
+    const isWishlisted = Boolean(variant.wishlistSelected);
 
-    console.log("2. WISHLIST API COMPLETED", response);
+    console.log("Current wishlist items:", wishlistItems);
+
+    let response;
+
+    if (isWishlisted) {
+      const deleteItem = wishlistItems.find(
+        (ele) => Number(ele.variant_id) === Number(variantId)
+      );
+
+      if (!deleteItem?.id) {
+        console.log("Wishlist item ID not found for variant:", variantId);
+        return;
+      }
+
+      console.log("Deleting wishlist item ID:", deleteItem.id);
+
+      response = await dispatch(
+        actions.deleteWishlistItem(
+          deleteItem.id,
+          categoryId,
+          subcategoryId
+        )
+      );
+
+    } else {
+      response = await dispatch(
+        actions.addItemstoWishlist(
+          variantId,
+          categoryId,
+          subcategoryId
+        )
+      );
+    }
 
     if (!response?.success) {
-      console.log("Wishlist update failed:", response?.message);
+      console.log("Wishlist operation failed:", response?.message);
       return;
     }
 
   } catch (error) {
     console.log("Wishlist toggle error:", error);
+  }finally{
+      setPendingIds(p => { const { [variantId]: _, ...rest } = p; return rest; });
   }
-}, [dispatch, categoryId, subcategoryId]);
-
-
+}, [
+  dispatch,
+  categoryId,
+  subcategoryId,
+  wishlistItems
+]);
   // ====================================================
   // SELECT COLOR
   // ====================================================
@@ -687,7 +783,8 @@ navigation.navigate("Shop", {
 };
 
   const renderProduct = ({ item }) => {
-      const isWishlisted = item.selectedVariant.wishlistSelected;
+    //   const isWishlisted = item.selectedVariant.wishlistSelected;
+      const isWishlisted = wishlistVariantIds.has(Number(item?.selectedVariant?.id));
       console.log('jagan__',isWishlisted)
 
     const selectedVariant = item.selectedVariant;
@@ -1105,7 +1202,7 @@ navigation.navigate("Shop", {
         keyExtractor={(item) => `product-${item.id}`}
 
         renderItem={renderProduct}
-
+         extraData={wishlistVariantIds}
         numColumns={2}
 
         columnWrapperStyle={styles.productRow}
