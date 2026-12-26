@@ -16,7 +16,6 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -25,21 +24,28 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { WebView } from "react-native-webview";
+import { useDispatch } from "react-redux";
 
+import { loginUser } from "../redux/actions/authAction";
+import { addAddress, createRegisteredCustomer } from "../api/authApi";
+import * as actions from "../redux/actions"
 /**
- * AddAddressScreen
+ * NewUserSaveAddressScreen
  *
- * Props
- * - onSave(payload): async. Called with the address payload (see buildPayload). Throw to show an error.
- * - onBack(), onShare(), avatar: header actions (set showHeader={false} if your navigator renders a header)
- * - countryCode: prefix shown before the mobile number (default "+91")
- * - initialRecipient / initialPhone: prefill the contact card
- * - expressEligible: controls the "Address Verified" banner (wire this to your serviceability API)
- * - stepLabel: text for the pill at the top
+ * Registration flow for a brand-new checkout customer:
+ *   1. Pin the delivery location (GPS / drag map / search) -> address fields fill in.
+ *   2. Fill name, email, mobile and tap "Add Address & Send OTP"  -> addAddress(...)
+ *   3. Enter the OTP sent to the email and tap "Verify OTP & Create Account"
+ *      -> createRegisteredCustomer({ email, otp }) -> loginUser(session) -> next screen.
+ *
+ * Route params: { email }  (passed from CheckoutLoginScreen)
  */
 
+// Where to go once the account has been created and the user is signed in.
+const NEXT_ROUTE = { stack: "Bag", screen: "CheckoutOrderSummaryScreen" };
+
 // ------------------------------------------------------------------
-// Tokens (measured from the reference, 1pt = 1px on a 390pt frame)
+// Tokens
 // ------------------------------------------------------------------
 const C = {
   bg: "#F8F8FA",
@@ -53,22 +59,27 @@ const C = {
   accent: "#A94720",
   accentSoft: "#FFDCD0",
   danger: "#D93025",
+  success: "#26965B",
 };
 const PAD = 16;
 const DEFAULT_AVATAR = { uri: "https://i.pravatar.cc/120?img=47" };
 
-// Same starting point as the registration modal (Kolkata) until GPS resolves.
 const START = { latitude: 22.5726, longitude: 88.3639 };
 
+const NAME_REGEX = /^[A-Za-z][A-Za-z\s.'-]*$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[6-9]\d{9}$/;
+const PINCODE_REGEX = /^\d{6}$/;
+
+// Must match the values accepted by the backend (delivery_location_type).
 const ADDRESS_TYPES = [
   { key: "HOME", label: "Home", icon: "home" },
   { key: "OFFICE", label: "Office", icon: "business" },
   { key: "CONCIERGE", label: "Concierge", icon: "headset" },
 ];
 
-const NAME_REGEX = /^[A-Za-z][A-Za-z\s.'-]*$/;
-const PHONE_REGEX = /^[6-9]\d{9}$/;
-const PINCODE_REGEX = /^\d{6}$/;
+// Same values as the backend's LOCATION_TYPES: "HOME", "OFFICE", "CONCIERGE"
+const LOCATION_TYPES = ADDRESS_TYPES.map((type) => type.key);
 
 // ------------------------------------------------------------------
 // Leaflet map (fixed centre pin is drawn by React Native on top of it)
@@ -101,7 +112,6 @@ const MAP_HTML = `
     }).addTo(map);
     L.control.attribution({ position: "topleft", prefix: false }).addTo(map);
 
-    // Moves we trigger from React Native must not be reported back as user drags.
     var ignoreUntil = 0;
 
     map.on("moveend", function () {
@@ -129,23 +139,27 @@ const MAP_HTML = `
 // ------------------------------------------------------------------
 // Helpers
 // ------------------------------------------------------------------
-/** Turns an expo-location reverse-geocode result into the fields this form needs. */
 function parseAddress(place) {
   if (!place) {
-    return { street: "", city: "", state: "", pincode: "", country: "", subtitle: "", hub: "" };
+    return { street: "", city: "", state: "", pincode: "", subtitle: "", hub: "" };
   }
-  // expo-location exposes `district` (there is no `subLocality`).
-  const street = [...new Set([place.name, place.street, place.district].filter(Boolean))].join(", ");
+  const street = [
+    ...new Set([place.name, place.street, place.district].filter(Boolean)),
+  ].join(", ");
   const city = place.city || place.subregion || "";
   const state = place.region || "";
   const pincode = place.postalCode || "";
   const country = place.country || "";
   const subtitle = [city, state, pincode, country].filter(Boolean).join(", ");
   const hub = place.district || place.subregion || place.city || "";
-  return { street, city, state, pincode, country, subtitle, hub };
+  return { street, city, state, pincode, subtitle, hub };
 }
 
-const sourceTitle = { gps: "GPS GEOCODED", map: "MAP PIN SET", search: "SEARCH RESULT" };
+const sourceTitle = {
+  gps: "GPS GEOCODED",
+  map: "MAP PIN SET",
+  search: "SEARCH RESULT",
+};
 
 function accuracyLabel(coords) {
   if (!coords) return "Move the map to place your pin";
@@ -156,6 +170,9 @@ function accuracyLabel(coords) {
   if (coords.source === "search") return "Matched from your search";
   return "Pin placed manually";
 }
+
+const apiMessage = (error, fallback) =>
+  error?.response?.data?.message || error?.message || fallback;
 
 // ------------------------------------------------------------------
 // Small pieces
@@ -182,7 +199,12 @@ function Field({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor="#A5A8AA"
-        style={[styles.input, error && styles.inputError, inputStyle]}
+        style={[
+          styles.input,
+          error && styles.inputError,
+          inputProps.editable === false && styles.inputLocked,
+          inputStyle,
+        ]}
         {...inputProps}
       />
       {!!error && <Text style={styles.errorText}>{error}</Text>}
@@ -194,30 +216,31 @@ function Field({
 // Screen
 // ------------------------------------------------------------------
 export default function NewUserSaveAddressScreen({
-  onSave,
+  navigation,
+  route,
   onBack,
   onShare,
   avatar = DEFAULT_AVATAR,
   showHeader = true,
   countryCode = "+91",
-  initialRecipient = "",
-  initialPhone = "",
   expressEligible = true,
-  navigation,
   stepLabel = "STEP 2 OF 3 • DISPATCH ROUTING",
 }) {
+  const dispatch = useDispatch();
+
   const scrollRef = useRef(null);
   const webRef = useRef(null);
   const coordsRef = useRef(null);
   const geocodeId = useRef(0);
   const searchId = useRef(0);
   const searchFocusedRef = useRef(false);
+  const dragDebounce = useRef(null);
 
   const [mapReady, setMapReady] = useState(false);
   const [scrollEnabled, setScrollEnabled] = useState(true);
 
-  const [coords, setCoords] = useState(null); // { latitude, longitude, accuracy, source }
-  const [placeLabel, setPlaceLabel] = useState(null); // { id, title, subtitle, hub }
+  const [coords, setCoords] = useState(null);
+  const [placeLabel, setPlaceLabel] = useState(null);
   const [locating, setLocating] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
 
@@ -227,22 +250,27 @@ export default function NewUserSaveAddressScreen({
   const [recents, setRecents] = useState([]);
   const [searching, setSearching] = useState(false);
 
-  const [addressType, setAddressType] = useState("HOME");
-  const [eco, setEco] = useState(true);
-  const [saving, setSaving] = useState(false);
+  // registration state
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [addressType, setAddressType] = useState("HOME");
 
   const [form, setForm] = useState({
+    first_name: "",
+    last_name: "",
+    email: (route?.params?.email || "").trim().toLowerCase(),
+    phone: "",
     street: "",
-    unit: "",
     city: "",
     state: "",
     pincode: "",
-    country: "",
-    recipient: initialRecipient,
-    phone: initialPhone,
-    instructions: "",
   });
+
+  // Once the OTP has been sent the details are locked, so the OTP always
+  // matches the address and email that were submitted.
+  const locked = otpSent;
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -256,7 +284,6 @@ export default function NewUserSaveAddressScreen({
     );
   }, []);
 
-  // If the first GPS fix arrives before Leaflet has loaded, centre the map once it is ready.
   useEffect(() => {
     if (mapReady && coordsRef.current) {
       moveMap(coordsRef.current.latitude, coordsRef.current.longitude);
@@ -264,10 +291,6 @@ export default function NewUserSaveAddressScreen({
   }, [mapReady, moveMap]);
 
   // ---------------- location -> form ----------------
-  /**
-   * Single entry point for every way a location can change (GPS, dragging the map, picking a search result).
-   * Stores the coordinates, then reverse-geocodes them with expo-location to fill the address fields.
-   */
   const applyLocation = useCallback(
     async ({ latitude, longitude, accuracy = null, source, recenter = true }) => {
       const next = { latitude, longitude, accuracy, source };
@@ -280,7 +303,7 @@ export default function NewUserSaveAddressScreen({
       setGeocoding(true);
       try {
         const results = await Location.reverseGeocodeAsync({ latitude, longitude });
-        if (requestId !== geocodeId.current) return; // a newer request superseded this one
+        if (requestId !== geocodeId.current) return;
 
         const parsed = parseAddress(results?.[0]);
         setForm((prev) => ({
@@ -289,7 +312,6 @@ export default function NewUserSaveAddressScreen({
           city: parsed.city || prev.city,
           state: parsed.state || prev.state,
           pincode: parsed.pincode || prev.pincode,
-          country: parsed.country || prev.country,
         }));
         setPlaceLabel({
           id: `${latitude.toFixed(5)},${longitude.toFixed(5)}`,
@@ -314,7 +336,7 @@ export default function NewUserSaveAddressScreen({
     [moveMap]
   );
 
-  const useCurrentLocation = useCallback(async () => {
+  const detectCurrentLocation = useCallback(async () => {
     try {
       setLocating(true);
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -341,14 +363,11 @@ export default function NewUserSaveAddressScreen({
     }
   }, [applyLocation]);
 
-  // Detect the current position when the screen opens.
   useEffect(() => {
-    useCurrentLocation();
-  }, [useCurrentLocation]);
+    detectCurrentLocation();
+  }, [detectCurrentLocation]);
 
   // ---------------- map messages ----------------
-  const dragDebounce = useRef(null);
-
   const handleMapMessage = (event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
@@ -357,13 +376,12 @@ export default function NewUserSaveAddressScreen({
           setMapReady(true);
           break;
         case "touchStart":
-          setScrollEnabled(false); // let the map pan instead of the page scrolling
+          setScrollEnabled(false);
           break;
         case "touchEnd":
           setScrollEnabled(true);
           break;
         case "centerChanged":
-          // Debounce so we reverse-geocode once the map settles, not on every frame.
           clearTimeout(dragDebounce.current);
           dragDebounce.current = setTimeout(() => {
             applyLocation({
@@ -384,10 +402,10 @@ export default function NewUserSaveAddressScreen({
 
   useEffect(() => () => clearTimeout(dragDebounce.current), []);
 
-  // ---------------- search (expo-location geocoding) ----------------
+  // ---------------- search ----------------
   useEffect(() => {
     const text = query.trim();
-    if (text.length < 3 || !searchFocused) {
+    if (text.length < 3 || !searchFocused || locked) {
       setSuggestions([]);
       return undefined;
     }
@@ -407,7 +425,7 @@ export default function NewUserSaveAddressScreen({
               });
               place = reverse?.[0];
             } catch (error) {
-              // keep the raw query as a title if reverse lookup fails
+              // keep the raw query as the title if reverse lookup fails
             }
             const parsed = parseAddress(place);
             return {
@@ -428,7 +446,7 @@ export default function NewUserSaveAddressScreen({
     }, 600);
 
     return () => clearTimeout(timer);
-  }, [query, searchFocused]);
+  }, [query, searchFocused, locked]);
 
   const pickSuggestion = (item) => {
     Keyboard.dismiss();
@@ -455,67 +473,182 @@ export default function NewUserSaveAddressScreen({
     return rows;
   }, [placeLabel, suggestions, recents, query]);
 
-  // ---------------- validation + save ----------------
+  // ---------------- validation ----------------
   const phoneDigits = form.phone.replace(/\D/g, "");
   const phoneValid = PHONE_REGEX.test(phoneDigits);
 
   const validate = () => {
     const next = {};
-    if (!coords) next.location = "Pin your delivery location on the map";
-    if (!form.street.trim()) next.street = "Street address is required";
-    if (!form.city.trim()) next.city = "City is required";
-    if (!form.state.trim()) next.state = "State is required";
-    if (!form.country.trim()) next.country = "Country is required";
-    if (!form.pincode.trim()) next.pincode = "PIN code is required";
-    else if (!PINCODE_REGEX.test(form.pincode.trim())) next.pincode = "Enter a valid 6-digit PIN";
+
+    if (!form.first_name.trim()) next.first_name = "First name is required";
+    else if (!NAME_REGEX.test(form.first_name.trim()))
+      next.first_name = "Enter a valid first name";
+
+    if (!form.last_name.trim()) next.last_name = "Last name is required";
+    else if (!NAME_REGEX.test(form.last_name.trim()))
+      next.last_name = "Enter a valid last name";
+
+    if (!form.email.trim()) next.email = "Email is required";
+    else if (!EMAIL_REGEX.test(form.email.trim()))
+      next.email = "Enter a valid email address";
+
     if (!phoneDigits) next.phone = "Mobile number is required";
     else if (!phoneValid) next.phone = "Enter a valid 10-digit mobile number";
 
+    if (!form.street.trim()) next.street = "Address is required";
+    if (!form.city.trim()) next.city = "City is required";
+    if (!form.state.trim()) next.state = "State is required";
+
+    if (!form.pincode.trim()) next.pincode = "PIN code is required";
+    else if (!PINCODE_REGEX.test(form.pincode.trim()))
+      next.pincode = "Enter a valid 6-digit PIN code";
+
+    if (!coords) next.location = "Pin your delivery location on the map";
+
+    if (!LOCATION_TYPES.includes(addressType))
+      next.addressType = "Select a delivery location type";
+
     setErrors(next);
+
     if (Object.keys(next).length) {
-      Alert.alert("Incomplete information", "Please correct the highlighted fields before continuing.");
+      Alert.alert(
+        "Incomplete information",
+        "Please correct the highlighted fields before continuing."
+      );
       if (next.location) scrollRef.current?.scrollTo({ y: 0, animated: true });
       return false;
     }
     return true;
   };
 
-  const buildPayload = () => ({
-    address_type: addressType,
-    recipient_name: form.recipient.trim(),
-    phone: phoneDigits,
-    address_line1: form.street.trim(),
-    address_line2: form.unit.trim() || null,
-    city: form.city.trim(),
-    state: form.state.trim(),
-    pincode: form.pincode.trim(),
-    country: form.country.trim(),
-    latitude: coords.latitude,
-    longitude: coords.longitude,
-    location_accuracy: coords.accuracy,
-    delivery_instructions: form.instructions.trim() || null,
-    eco_packaging: eco,
-  });
+  // ---------------- STEP 1: add address -> OTP is emailed ----------------
+  const handleAddAddress = async () => {
+    if (loading || !validate()) return;
 
-  const handleSave = async () => {
-    if (saving || !validate()) return;
+    const finalPayload = {
+      first_name: form.first_name.trim(),
+      last_name: form.last_name.trim(),
+      email: form.email.trim().toLowerCase(),
+      address: {
+        address_line1: form.street.trim(),
+        phone: phoneDigits,
+        city: form.city.trim(),
+        pincode: form.pincode.trim(),
+        state: form.state.trim(),
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        location_accuracy: coords.accuracy,
+        delivery_location_type: addressType,
+      },
+    };
+
     try {
-      setSaving(true);
-      await onSave?.(buildPayload());
-       navigation.navigate("Bag", { screen: "CheckoutReviewScreen" })
+      setLoading(true);
+
+      const response = await addAddress(finalPayload);
+
+      // AddressModal only reveals the OTP step when success is truthy.
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to add address.");
+      }
+
+      setField("email", finalPayload.email);
+      setOtp("");
+      setOtpSent(true);
+
+      Alert.alert(
+        "OTP sent",
+        response?.message ||
+          "A verification code has been sent to your email."
+      );
+
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
     } catch (error) {
-      console.warn("Saving address failed:", error);
-      Alert.alert("Couldn't save address", error?.message || "Please try again.");
+      console.warn("Address submission failed:", error);
+      Alert.alert(
+        "Couldn't add address",
+        apiMessage(error, "Unable to add address. Please try again.")
+      );
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
+  };
+
+  // ---------------- STEP 2: verify OTP -> create account ----------------
+  const handleVerifyOtpAndCreate = async () => {
+    if (loading) return;
+
+    if (otp.trim().length !== 6) {
+      setErrors((prev) => ({ ...prev, otp: "Enter the 6-digit code" }));
+      Alert.alert("Invalid OTP", "Please enter the 6-digit verification code.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const response = await createRegisteredCustomer({
+        email: form.email.trim().toLowerCase(),
+        otp: otp.trim(),
+      });
+
+      const result = response?.data ?? response;
+
+      const accessToken = result?.accessToken ?? result?.access_token;
+      const refreshToken = result?.refreshToken ?? result?.refresh_token;
+      const user =
+        result?.user ?? result?.userDetails ?? result?.customer ?? {};
+      const address = result?.address ?? result?.addresses ?? user?.address ?? {};
+      const permissions = result?.permissions ?? user?.permissions ?? [];
+
+      if (!accessToken || !refreshToken) {
+        throw new Error("Authentication tokens are missing.");
+      }
+      const session = { accessToken, refreshToken, user, address, permissions };
+      console.log('address for merge__',address)
+      // Saves the session and updates the global auth state.
+      const response1  = dispatch(actions.mergeCartGuestUser(session,address?.id));
+      console.log('error',response1)
+
+      navigation.navigate(NEXT_ROUTE.stack, { screen: NEXT_ROUTE.screen });
+    } catch (error) {
+      console.warn("Failed to create customer:", error);
+      Alert.alert(
+        "Account creation failed",
+        apiMessage(error, "Invalid or expired OTP. Please try again.")
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const editDetails = () => {
+    setOtpSent(false);
+    setOtp("");
+    setErrors({});
+  };
+
+  const handleBack = () => {
+    if (onBack) onBack();
+    else navigation?.goBack?.();
   };
 
   // ---------------- derived UI state ----------------
   const verified =
-    !!coords && !!form.street.trim() && !!form.city.trim() && PINCODE_REGEX.test(form.pincode.trim());
+    !!coords &&
+    !!form.street.trim() &&
+    !!form.city.trim() &&
+    PINCODE_REGEX.test(form.pincode.trim());
 
-  const ready = verified && !!form.state.trim() && !!form.recipient.trim() && phoneValid;
+  const ready =
+    verified &&
+    !!form.state.trim() &&
+    !!form.first_name.trim() &&
+    !!form.last_name.trim() &&
+    EMAIL_REGEX.test(form.email.trim()) &&
+    phoneValid;
+
+  const busy = loading || locating;
 
   const dispatchText = `DISPATCH: ${(form.street.split(",")[0] || "—").trim()}${
     form.city ? `, ${form.city}` : ""
@@ -528,7 +661,7 @@ export default function NewUserSaveAddressScreen({
 
       {showHeader ? (
         <View style={styles.header}>
-          <Pressable onPress={onBack} hitSlop={10} style={styles.backBtn}>
+          <Pressable onPress={handleBack} hitSlop={10} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={26} color={C.ink} />
           </Pressable>
           <View style={styles.titleWrap}>
@@ -580,7 +713,9 @@ export default function NewUserSaveAddressScreen({
               scrollEnabled={false}
               onMessage={handleMapMessage}
               onError={(e) => console.warn("Map WebView error:", e.nativeEvent)}
-              onHttpError={(e) => console.warn("Map HTTP error:", e.nativeEvent.statusCode)}
+              onHttpError={(e) =>
+                console.warn("Map HTTP error:", e.nativeEvent.statusCode)
+              }
             />
 
             {/* fixed centre pin */}
@@ -600,8 +735,8 @@ export default function NewUserSaveAddressScreen({
 
             <Pressable
               style={styles.recenter}
-              onPress={useCurrentLocation}
-              disabled={locating}
+              onPress={detectCurrentLocation}
+              disabled={busy || locked}
               hitSlop={6}
             >
               {locating ? (
@@ -634,22 +769,27 @@ export default function NewUserSaveAddressScreen({
                 </Text>
               )}
             </View>
+
+            {/* blocks map touches once the OTP has been sent */}
+            {locked ? <View style={styles.lockOverlay} /> : null}
           </View>
           {!!errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
 
           {/* search */}
-          <Text style={[styles.eyebrow, { marginTop: 22 }]}>SEARCH DELIVERY DESTINATION</Text>
-          <View style={styles.searchBox}>
+          <Text style={[styles.eyebrow, { marginTop: 22 }]}>
+            SEARCH DELIVERY DESTINATION
+          </Text>
+          <View style={[styles.searchBox, locked && styles.searchLocked]}>
             <Ionicons name="search" size={20} color={C.body} />
             <TextInput
               value={query}
               onChangeText={setQuery}
+              editable={!locked}
               onFocus={() => {
                 searchFocusedRef.current = true;
                 setSearchFocused(true);
               }}
               onBlur={() => {
-                // delay so a tap on a suggestion still registers
                 setTimeout(() => {
                   searchFocusedRef.current = false;
                   setSearchFocused(false);
@@ -673,7 +813,13 @@ export default function NewUserSaveAddressScreen({
                   onPress={() => pickSuggestion(row)}
                 >
                   <Ionicons
-                    name={row.selected ? "location" : row.recent ? "time-outline" : "location-outline"}
+                    name={
+                      row.selected
+                        ? "location"
+                        : row.recent
+                        ? "time-outline"
+                        : "location-outline"
+                    }
                     size={19}
                     color={row.selected ? C.accent : C.body}
                     style={{ marginTop: 3 }}
@@ -709,94 +855,101 @@ export default function NewUserSaveAddressScreen({
             </View>
           ) : null}
 
-          {/* location type */}
-          <Text style={[styles.eyebrow, { marginTop: 22 }]}>DELIVERY LOCATION TYPE</Text>
+          {/* delivery location type */}
+          <Text style={[styles.eyebrow, { marginTop: 22 }]}>
+            DELIVERY LOCATION TYPE
+          </Text>
           <View style={styles.typeRow}>
             {ADDRESS_TYPES.map((type) => {
               const active = addressType === type.key;
               return (
                 <Pressable
                   key={type.key}
+                  disabled={locked}
                   onPress={() => setAddressType(type.key)}
-                  style={[styles.typeChip, active && styles.typeChipActive]}
+                  style={[
+                    styles.typeChip,
+                    active && styles.typeChipActive,
+                    locked && !active && { opacity: 0.5 },
+                  ]}
                 >
-                  <Ionicons name={active ? type.icon : `${type.icon}-outline`} size={16} color={active ? "#FFFFFF" : C.ink} />
-                  <Text style={[styles.typeText, active && { color: "#FFFFFF" }]}>{type.label}</Text>
+                  <Ionicons
+                    name={active ? type.icon : `${type.icon}-outline`}
+                    size={16}
+                    color={active ? "#FFFFFF" : C.ink}
+                  />
+                  <Text style={[styles.typeText, active && { color: "#FFFFFF" }]}>
+                    {type.label}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
 
-          {/* structured address */}
+          {!!errors.addressType && (
+            <Text style={styles.errorText}>{errors.addressType}</Text>
+          )}
+
+          {/* personal information */}
           <View style={styles.formCard}>
             <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Structured Address</Text>
-              <Pressable onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} hitSlop={8}>
-                <Text style={styles.link}>Edit Map Pin</Text>
-              </Pressable>
-            </View>
-
-            <Field
-              label="STREET ADDRESS & BUILDING"
-              value={form.street}
-              onChangeText={(v) => setField("street", v)}
-              placeholder="House no., building, street"
-              error={errors.street}
-              autoCapitalize="sentences"
-            />
-            <Field
-              label="APARTMENT, SUITE, UNIT, OR FLOOR"
-              value={form.unit}
-              onChangeText={(v) => setField("unit", v)}
-              placeholder="Apt 4B (Penthouse Level)"
-              autoCapitalize="sentences"
-            />
-
-            <View style={styles.twoCol}>
-              <Field
-                style={styles.col}
-                label="CITY"
-                value={form.city}
-                onChangeText={(v) => setField("city", v)}
-                placeholder="City"
-                error={errors.city}
-              />
-              <Field
-                style={styles.col}
-                label="STATE / REGION"
-                value={form.state}
-                onChangeText={(v) => setField("state", v)}
-                placeholder="State"
-                error={errors.state}
-              />
+              <Text style={styles.cardTitle}>Personal Information</Text>
+              {locked ? (
+                <Pressable onPress={editDetails} hitSlop={8} disabled={loading}>
+                  <Text style={styles.link}>Edit Details</Text>
+                </Pressable>
+              ) : null}
             </View>
 
             <View style={styles.twoCol}>
               <Field
                 style={styles.col}
-                label="POSTAL / ZIP CODE"
-                value={form.pincode}
-                onChangeText={(v) => setField("pincode", v.replace(/\D/g, ""))}
-                placeholder="6-digit PIN"
-                keyboardType="number-pad"
-                maxLength={6}
-                error={errors.pincode}
+                label="FIRST NAME"
+                value={form.first_name}
+                onChangeText={(v) => setField("first_name", v)}
+                placeholder="First name"
+                error={errors.first_name}
+                editable={!locked}
+                autoCapitalize="words"
               />
               <Field
                 style={styles.col}
-                label="COUNTRY"
-                value={form.country}
-                onChangeText={(v) => setField("country", v)}
-                placeholder="Country"
-                error={errors.country}
+                label="LAST NAME"
+                value={form.last_name}
+                onChangeText={(v) => setField("last_name", v)}
+                placeholder="Last name"
+                error={errors.last_name}
+                editable={!locked}
+                autoCapitalize="words"
               />
             </View>
-                       <View style={styles.fieldWrap}>
+
+            <Field
+              label="EMAIL ADDRESS"
+              value={form.email}
+              onChangeText={(v) => setField("email", v)}
+              placeholder="Enter your email"
+              error={errors.email}
+              editable={!locked}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <View style={styles.fieldWrap}>
               <View style={styles.fieldLabelRow}>
-                <Text style={[styles.fieldLabel, { flex: 1 }]}>MOBILE NUMBER (DELIVERY OTP & LIVE TRACKING)</Text>
+                <Text style={[styles.fieldLabel, { flex: 1 }]}>
+                  MOBILE NUMBER (DELIVERY OTP & LIVE TRACKING)
+                </Text>
                 <Text style={styles.smsLabel}>SMS{"\n"}ALERTS</Text>
               </View>
-              <View style={[styles.phoneBox, !!errors.phone && styles.inputError]}>
+              <View
+                style={[
+                  styles.phoneBox,
+                  !!errors.phone && styles.inputError,
+                  locked && styles.inputLocked,
+                ]}
+              >
                 <Text style={styles.phonePrefix}>{countryCode}</Text>
                 <TextInput
                   value={form.phone}
@@ -805,6 +958,7 @@ export default function NewUserSaveAddressScreen({
                   placeholderTextColor="#A5A8AA"
                   keyboardType="phone-pad"
                   maxLength={12}
+                  editable={!locked}
                   style={styles.phoneInput}
                 />
                 <Ionicons
@@ -817,49 +971,101 @@ export default function NewUserSaveAddressScreen({
             </View>
           </View>
 
-          {/* contact */}
-          {/* <View style={styles.formCard}>
-            <View style={[styles.cardHead, { justifyContent: "flex-start", gap: 10 }]}>
-              <Ionicons name="id-card-outline" size={20} color={C.accent} />
-              <Text style={styles.cardTitle}>Courier Hand-off Contact</Text>
+          {/* structured address */}
+          <View style={styles.formCard}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>Structured Address</Text>
+              {!locked ? (
+                <Pressable
+                  onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+                  hitSlop={8}
+                >
+                  <Text style={styles.link}>Edit Map Pin</Text>
+                </Pressable>
+              ) : null}
             </View>
 
             <Field
-              label="RECIPIENT FULL NAME"
-              value={form.recipient}
-              onChangeText={(v) => setField("recipient", v)}
-              placeholder="Full name"
-              error={errors.recipient}
-              autoCapitalize="words"
-            />
-
- 
-
-            <Field
-              label="ATELIER SIGNATURE DELIVERY INSTRUCTIONS"
-              value={form.instructions}
-              onChangeText={(v) => setField("instructions", v)}
-              placeholder="Gate code, floor, who to hand over to…"
-              multiline
-              textAlignVertical="top"
-              inputStyle={styles.textarea}
+              label="ADDRESS LINE 1"
+              value={form.street}
+              onChangeText={(v) => setField("street", v)}
+              placeholder="House no., building, street"
+              error={errors.street}
+              editable={!locked}
               autoCapitalize="sentences"
             />
 
-            <View style={styles.ecoRow}>
-              <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.ecoTitle}>Recyclable Atelier Wardrobe Box</Text>
-                <Text style={styles.ecoSub}>Signature wooden hanger included</Text>
-              </View>
-              <Switch
-                value={eco}
-                onValueChange={setEco}
-                trackColor={{ false: "#D4D4D8", true: "#050505" }}
-                thumbColor="#FFFFFF"
-                ios_backgroundColor="#D4D4D8"
+            <View style={styles.twoCol}>
+              <Field
+                style={styles.col}
+                label="CITY"
+                value={form.city}
+                onChangeText={(v) => setField("city", v)}
+                placeholder="City"
+                error={errors.city}
+                editable={!locked}
+              />
+              <Field
+                style={styles.col}
+                label="STATE / REGION"
+                value={form.state}
+                onChangeText={(v) => setField("state", v)}
+                placeholder="State"
+                error={errors.state}
+                editable={!locked}
               />
             </View>
-          </View> */}
+
+            <Field
+              label="POSTAL / ZIP CODE"
+              value={form.pincode}
+              onChangeText={(v) => setField("pincode", v.replace(/\D/g, ""))}
+              placeholder="6-digit PIN"
+              keyboardType="number-pad"
+              maxLength={6}
+              error={errors.pincode}
+              editable={!locked}
+            />
+          </View>
+
+          {/* OTP verification (appears after the address has been added) */}
+          {otpSent ? (
+            <View style={[styles.formCard, styles.otpCard]}>
+              <View style={[styles.cardHead, { justifyContent: "flex-start", gap: 10 }]}>
+                <Ionicons name="mail-open-outline" size={20} color={C.accent} />
+                <Text style={styles.cardTitle}>Verify your email</Text>
+              </View>
+
+              <Text style={styles.otpHelp}>
+                Enter the 6-digit code sent to{" "}
+                <Text style={styles.otpEmail}>{form.email}</Text> to create your
+                account and save this address.
+              </Text>
+
+              <TextInput
+                value={otp}
+                onChangeText={(v) => {
+                  setOtp(v.replace(/[^0-9]/g, ""));
+                  setErrors((prev) => (prev.otp ? { ...prev, otp: "" } : prev));
+                }}
+                placeholder="• • • • • •"
+                placeholderTextColor="#B0B0B0"
+                keyboardType="number-pad"
+                maxLength={6}
+                style={[styles.otpInput, !!errors.otp && styles.inputError]}
+              />
+              {!!errors.otp && <Text style={styles.errorText}>{errors.otp}</Text>}
+
+              <Pressable
+                onPress={handleAddAddress}
+                disabled={loading}
+                hitSlop={10}
+                style={styles.resend}
+              >
+                <Text style={styles.link}>Resend code</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </ScrollView>
 
         {/* footer */}
@@ -869,23 +1075,30 @@ export default function NewUserSaveAddressScreen({
               {dispatchText}
             </Text>
             <Text style={[styles.footerRight, !ready && { color: C.muted }]}>
-              {ready ? "READY FOR CHECKOUT" : "COMPLETE DETAILS"}
+              {otpSent
+                ? "OTP SENT"
+                : ready
+                ? "READY TO REGISTER"
+                : "COMPLETE DETAILS"}
             </Text>
           </View>
+
           <Pressable
-            onPress={handleSave}
-            disabled={saving || locating}
+            onPress={otpSent ? handleVerifyOtpAndCreate : handleAddAddress}
+            disabled={busy}
             style={({ pressed }) => [
               styles.cta,
-              (saving || locating) && { opacity: 0.6 },
+              busy && { opacity: 0.6 },
               pressed && { opacity: 0.88 },
             ]}
           >
-            {saving ? (
+            {loading ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Text style={styles.ctaText}>Save Address & Continue</Text>
+                <Text style={styles.ctaText}>
+                  {otpSent ? "Verify OTP & Create Account" : "Add Address & Send OTP"}
+                </Text>
                 <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
               </>
             )}
@@ -924,14 +1137,26 @@ const styles = StyleSheet.create({
   },
   backBtn: { width: 40, height: 40, justifyContent: "center" },
   titleWrap: { flex: 1, alignItems: "center" },
-  headerTitle: { width: 96, fontSize: 18, lineHeight: 22, fontWeight: "600", color: C.ink, letterSpacing: -0.2 },
+  headerTitle: {
+    width: 96,
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: "600",
+    color: C.ink,
+    letterSpacing: -0.2,
+  },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.card },
 
   content: { paddingHorizontal: PAD, paddingTop: 10, paddingBottom: 28 },
 
   // chips
-  chipsRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  chipsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
   stepPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -955,8 +1180,15 @@ const styles = StyleSheet.create({
   },
   mapCardError: { borderWidth: 1.5, borderColor: C.danger },
   map: { flex: 1, backgroundColor: "#EDEDED" },
-  pinLayer: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
-  // stem tip sits exactly on the map centre; the label hangs below it
+  lockOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(255,255,255,0.35)",
+  },
+  pinLayer: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   pinStack: { alignItems: "center", marginBottom: 28 },
   pinHalo: {
     width: 58,
@@ -977,7 +1209,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...softShadow,
   },
-  pinStem: { width: 3, height: 10, backgroundColor: "#0A0A0A", borderRadius: 2, marginTop: -2 },
+  pinStem: {
+    width: 3,
+    height: 10,
+    backgroundColor: "#0A0A0A",
+    borderRadius: 2,
+    marginTop: -2,
+  },
   pinLabel: {
     position: "absolute",
     top: "50%",
@@ -1038,7 +1276,13 @@ const styles = StyleSheet.create({
   },
 
   // search
-  eyebrow: { fontSize: 10, fontWeight: "700", letterSpacing: 0.8, color: "#55595B", marginBottom: 8 },
+  eyebrow: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+    color: "#55595B",
+    marginBottom: 8,
+  },
   searchBox: {
     height: 46,
     backgroundColor: C.field,
@@ -1048,6 +1292,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
+  searchLocked: { opacity: 0.6 },
   searchInput: { flex: 1, fontSize: 16, color: C.ink, paddingVertical: 0 },
   dropdown: {
     marginTop: 6,
@@ -1095,7 +1340,7 @@ const styles = StyleSheet.create({
   bannerTitle: { fontSize: 16, fontWeight: "600", color: C.ink, letterSpacing: -0.2 },
   bannerBody: { fontSize: 13, lineHeight: 18, color: C.body, marginTop: 3 },
 
-  // type chips
+  // delivery location type
   typeRow: { flexDirection: "row", gap: 8 },
   typeChip: {
     flex: 1,
@@ -1120,12 +1365,22 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     ...softShadow,
   },
-  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+  cardHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
   cardTitle: { fontSize: 18, fontWeight: "600", color: C.ink, letterSpacing: -0.2 },
   link: { fontSize: 12, fontWeight: "700", color: C.accent },
 
   fieldWrap: { marginBottom: 18 },
-  fieldLabelRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 8 },
+  fieldLabelRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
   fieldLabel: { fontSize: 10, fontWeight: "700", letterSpacing: 0.7, color: "#55595B" },
   input: {
     height: 42,
@@ -1135,13 +1390,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: C.ink,
   },
+  inputLocked: { opacity: 0.65 },
   inputError: { borderWidth: 1, borderColor: C.danger },
   errorText: { color: C.danger, fontSize: 11, marginTop: 5 },
-  twoCol: { flexDirection: "row", gap: 4 },
+  twoCol: { flexDirection: "row", gap: 8 },
   col: { flex: 1, minWidth: 0 },
-  textarea: { height: 66, paddingTop: 10, lineHeight: 20 },
 
-  smsLabel: { fontSize: 9, fontWeight: "800", letterSpacing: 0.6, color: C.accent, textAlign: "right", marginLeft: 10 },
+  smsLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    color: C.accent,
+    textAlign: "right",
+    marginLeft: 10,
+  },
   phoneBox: {
     height: 42,
     backgroundColor: C.field,
@@ -1154,15 +1416,21 @@ const styles = StyleSheet.create({
   phonePrefix: { fontSize: 15, color: C.ink, fontWeight: "500" },
   phoneInput: { flex: 1, fontSize: 15, color: C.ink, paddingVertical: 0 },
 
-  ecoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 2,
-    paddingBottom: 12,
+  // otp
+  otpCard: { paddingBottom: 16 },
+  otpHelp: { fontSize: 12, lineHeight: 18, color: C.body, marginBottom: 14 },
+  otpEmail: { color: C.ink, fontWeight: "700" },
+  otpInput: {
+    height: 56,
+    backgroundColor: C.field,
+    borderRadius: 10,
+    textAlign: "center",
+    fontSize: 22,
+    letterSpacing: 10,
+    color: C.ink,
+    fontWeight: "700",
   },
-  ecoTitle: { fontSize: 12, fontWeight: "600", color: C.ink },
-  ecoSub: { fontSize: 10, color: C.body, marginTop: 2 },
+  resend: { alignSelf: "center", marginTop: 14 },
 
   // footer
   footer: {
@@ -1171,12 +1439,29 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: Platform.OS === "ios" ? 4 : 12,
     ...Platform.select({
-      ios: { shadowColor: "#000", shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
+      ios: {
+        shadowColor: "#000",
+        shadowOpacity: 0.07,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: -4 },
+      },
       android: { elevation: 12 },
     }),
   },
-  footerMeta: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 9, gap: 12 },
-  footerLeft: { flex: 1, fontSize: 10, fontWeight: "700", letterSpacing: 0.6, color: "#55595B" },
+  footerMeta: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 9,
+    gap: 12,
+  },
+  footerLeft: {
+    flex: 1,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: "#55595B",
+  },
   footerRight: { fontSize: 10, fontWeight: "800", letterSpacing: 0.6, color: C.accent },
   cta: {
     height: 54,
@@ -1187,5 +1472,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
   },
-  ctaText: { fontSize: 17, color: "#FFFFFF", fontWeight: "600", letterSpacing: -0.2 },
+  ctaText: { fontSize: 16, color: "#FFFFFF", fontWeight: "600", letterSpacing: -0.2 },
 });

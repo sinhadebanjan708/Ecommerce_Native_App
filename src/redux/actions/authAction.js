@@ -43,27 +43,46 @@ export const userLoginOTP = (email) => async (dispatch) => {
 };
 
 // Verify OTP
-export const verifyLoginotp = (email, otp) => async (dispatch) => {
-  try {
-    const response = await verifyLoginOTP(email, otp);
+// export const verifyLoginotp = (email, otp) => async (dispatch) => {
+//   try {
+//     const response = await verifyLoginOTP(email, otp);
 
-    dispatch(loginSuccess(response));
+//     dispatch(loginSuccess(response));
 
-    return {
-      success: true,
-      data: response,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      message:
-        err?.response?.data?.message ||
-        err?.message ||
-        "OTP verification failed",
-    };
-  }
-};
+//     return {
+//       success: true,
+//       data: response,
+//     };
+//   } catch (err) {
+//     return {
+//       success: false,
+//       message:
+//         err?.response?.data?.message ||
+//         err?.message ||
+//         "OTP verification failed",
+//     };
+//   }
+// };
+export const verifyLoginotp = (payload, shouldLogin = true) =>
+  async (dispatch) => {
+    try {
+      const response = await verifyLoginOTP(payload);   // payload = { email, otp }
 
+      if (shouldLogin) {
+        dispatch(loginSuccess(response));
+      }
+
+      return { success: true, data: response };
+    } catch (err) {
+      return {
+        success: false,
+        message:
+          err?.response?.data?.message ||
+          err?.message ||
+          "OTP verification failed",
+      };
+    }
+  };
 // Check existing user
 export const checkAvailableUser = (emailId) => async (dispatch) => {
   try {

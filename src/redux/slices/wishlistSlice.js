@@ -10,7 +10,7 @@ const initialState = {
 };
 
 const wishlistSlice = createSlice({
-  name: "auth",
+  name: "wishlist",
   initialState,
 
   reducers: {

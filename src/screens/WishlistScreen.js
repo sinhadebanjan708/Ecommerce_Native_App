@@ -236,7 +236,7 @@ console.log('wishlists___',wishlistItems,wishlist)
     setItemProcessing(item.id, true);
 
     try {
-      const response = await dispatch(actions.deleteWishlistItem(item.id));
+      const response = await dispatch(actions.deleteWishlistItem(item));
 
       if (response.success) {
         setWishlist((previous) =>

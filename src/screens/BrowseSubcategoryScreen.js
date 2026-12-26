@@ -220,6 +220,17 @@ const wishlistVariantIds = useMemo(
   () => new Set((wishlistItems ?? []).map((w) => Number(w.variant_id))),
   [wishlistItems]
 );
+
+const cartItems = useSelector((state) => state.cart?.allCartItemsList); // match your slice
+
+const cartVariantIds = useMemo(
+  () => new Set((cartItems ?? []).map(
+    (c) => Number(c.variantId ?? c.variant_id ?? c.variant?.id)
+  )),
+  [cartItems]
+);
+
+const addingRef = useRef(new Set()); // blocks double taps
 // const collectionTitle =
 //   categoryName || subcategoryName || "All Products";
 
@@ -266,6 +277,7 @@ const wishlistVariantIds = useMemo(
 useFocusEffect(
   React.useCallback(() => {
     dispatch(actions.fetchAllWishlistItems());
+     dispatch(actions.fetchAllCartItems());
   }, [dispatch])
 );
   // ====================================================
@@ -500,69 +512,86 @@ console.log('damas__',sortedProducts)
 //   },
 //   [dispatch, wishlistItems]
 // );
-const toggleWishlist = useCallback(async (item) => {
- const variantId = item?.selectedVariant?.id;
-  try {
-    const variant = item?.selectedVariant;
-    const variantId = variant?.id;
+// const toggleWishlist = useCallback(async (item) => {
+//  const variantId = item?.selectedVariant?.id;
+//   try {
+//     const variant = item?.selectedVariant;
+//     const variantId = variant?.id;
 
-    if (!variantId) {
-      console.log("Variant ID missing");
-      return;
-    }
+//     if (!variantId) {
+//       console.log("Variant ID missing");
+//       return;
+//     }
    
-    const isWishlisted = Boolean(variant.wishlistSelected);
+//     const isWishlisted = Boolean(variant.wishlistSelected);
 
-    console.log("Current wishlist items:", wishlistItems);
+//     console.log("Current wishlist items:", item);
 
-    let response;
+//     let response;
 
-    if (isWishlisted) {
-      const deleteItem = wishlistItems.find(
-        (ele) => Number(ele.variant_id) === Number(variantId)
-      );
+//     if (isWishlisted) {
+//       const deleteItem = wishlistItems.find(
+//         (ele) => Number(ele.variant_id) === Number(variantId)
+//       );
 
-      if (!deleteItem?.id) {
-        console.log("Wishlist item ID not found for variant:", variantId);
-        return;
-      }
+//       if (!deleteItem?.id) {
+//         console.log("Wishlist item ID not found for variant:", variantId);
+//         return;
+//       }
 
-      console.log("Deleting wishlist item ID:", deleteItem.id);
+//       console.log("Deleting wishlist item ID:", deleteItem.id);
 
-      response = await dispatch(
-        actions.deleteWishlistItem(
-          deleteItem.id,
-          categoryId,
-          subcategoryId
-        )
-      );
+//       response = await dispatch(
+//         actions.deleteWishlistItem(
+//           deleteItem.id
+//         )
+//       );
 
-    } else {
-      response = await dispatch(
-        actions.addItemstoWishlist(
-          variantId,
-          categoryId,
-          subcategoryId
-        )
-      );
-    }
+//     } else {
+//       response = await dispatch(
+//         actions.addItemstoWishlist(
+//           variantId,
+//           categoryId,
+//           subcategoryId
+//         )
+//       );
+//     }
 
-    if (!response?.success) {
-      console.log("Wishlist operation failed:", response?.message);
-      return;
-    }
+//     if (!response?.success) {
+//       console.log("Wishlist operation failed:", response?.message);
+//       return;
+//     }
 
-  } catch (error) {
-    console.log("Wishlist toggle error:", error);
-  }finally{
-      setPendingIds(p => { const { [variantId]: _, ...rest } = p; return rest; });
+//   } catch (error) {
+//     console.log("Wishlist toggle error:", error);
+//   }finally{
+//       setPendingIds(p => { const { [variantId]: _, ...rest } = p; return rest; });
+//   }
+// }, [
+//   dispatch,
+//   categoryId,
+//   subcategoryId,
+//   wishlistItems
+// ]);
+
+
+const toggleWishlist = useCallback(async (item) => {
+  const variantId = Number(item?.selectedVariant?.id);
+  if (!variantId || pendingRef.current.has(variantId)) return;
+  pendingRef.current.add(variantId);
+
+  try {
+    const existing = wishlistItems.find(e => Number(e.variant_id) === variantId);
+    const response = await dispatch(
+      existing
+        ? actions.deleteWishlistItem(existing)
+        : actions.addItemstoWishlist(variantId, categoryId, subcategoryId)
+    );
+    if (!response?.success) console.log("Wishlist failed:", response?.message);
+  } finally {
+    pendingRef.current.delete(variantId);
   }
-}, [
-  dispatch,
-  categoryId,
-  subcategoryId,
-  wishlistItems
-]);
+}, [dispatch, wishlistItems, categoryId, subcategoryId]);
   // ====================================================
   // SELECT COLOR
   // ====================================================
@@ -610,66 +639,86 @@ const selectColor = useCallback((product, color) => {
   // QUICK ADD TO CART
   // ====================================================
 
-  const handleQuickAdd = useCallback((product) => {
+  // const handleQuickAdd = useCallback((product) => {
 
-    const variant = product.selectedVariant;
+  //   const variant = product.selectedVariant;
 
-    if (!variant) {
+  //   if (!variant) {
 
-      Alert.alert(
-        "Select a variant",
-        "Please select an available color and size."
-      );
+  //     Alert.alert(
+  //       "Select a variant",
+  //       "Please select an available color and size."
+  //     );
 
-      return;
+  //     return;
 
-    }
+  //   }
 
-    Alert.alert(
-      "Add to bag",
+  //   Alert.alert(
+  //     "Add to bag",
 
-      `${product.name}\n${variant.color} / ${variant.size}\n${formatPrice(
-        getVariantPrice(variant)
-      )}`,
+  //     `${product.name}\n${variant.color} / ${variant.size}\n${formatPrice(
+  //       getVariantPrice(variant)
+  //     )}`,
 
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
+  //     [
+  //       {
+  //         text: "Cancel",
+  //         style: "cancel",
+  //       },
 
-        {
-          text: "Add",
+  //       {
+  //         text: "Add",
 
-          onPress: () => {
+  //         onPress: () => {
 
-            // TODO: Integrate your add-to-cart Redux action.
-            //
-            // dispatch(addToCart({
-            //   productId: product.id,
-            //   variantId: variant.id,
-            //   quantity: 1,
-            // }));
+  //           // TODO: Integrate your add-to-cart Redux action.
+  //           //
+  //           // dispatch(addToCart({
+  //           //   productId: product.id,
+  //           //   variantId: variant.id,
+  //           //   quantity: 1,
+  //           // }));
 
-            console.log("ADD TO CART:", {
-              productId: product.id,
-              variantId: variant.id,
-              sku: variant.sku,
-              color: variant.color,
-              size: variant.size,
-              price: getVariantPrice(variant),
-            });
+  //           console.log("ADD TO CART:", {
+  //             productId: product.id,
+  //             variantId: variant.id,
+  //             sku: variant.sku,
+  //             color: variant.color,
+  //             size: variant.size,
+  //             price: getVariantPrice(variant),
+  //           });
 
-          },
+  //         },
 
-        },
+  //       },
 
-      ]
+  //     ]
 
-    );
+  //   );
 
-  }, []);
+  // }, []);
+const handleQuickAdd = useCallback(async (product) => {
+  const variantId = Number(product?.selectedVariant?.id);
 
+  if (!variantId) {
+    Alert.alert("Select a variant", "Please select an available color and size.");
+    return;
+  }
+  if (cartVariantIds.has(variantId)) {
+    Alert.alert("Already in bag", "This color and size is already in your bag.");
+    return;
+  }
+  if (addingRef.current.has(variantId)) return;
+  addingRef.current.add(variantId);
+
+  try {
+    const response = await dispatch(actions.addtoCartFromVariant(variantId));
+    if (!response?.success) Alert.alert("Couldn't add to bag", response?.message);
+  } finally {
+    addingRef.current.delete(variantId);
+  }
+}, [dispatch, cartVariantIds]);
 
   // ====================================================
   // FILTER
@@ -900,18 +949,20 @@ navigation.navigate("Shop", {
 
           {/* QUICK ADD */}
 
+     {/* QUICK ADD */}
           <TouchableOpacity
-            style={styles.quickAddButton}
+            style={[
+              styles.quickAddButton,
+              cartVariantIds.has(Number(item.selectedVariant?.id)) && styles.quickAddButtonAdded,
+            ]}
             onPress={() => handleQuickAdd(item)}
             activeOpacity={0.85}
           >
-
             <Ionicons
-              name="add"
+              name={cartVariantIds.has(Number(item.selectedVariant?.id)) ? "checkmark" : "add"}
               size={27}
               color="#FFFFFF"
             />
-
           </TouchableOpacity>
 
         </View>
@@ -1919,7 +1970,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 4,
   },
-
+quickAddButtonAdded: {
+  backgroundColor: "#426B48",
+},
   sizeCount: {
     fontSize: 9,
     color: "#999999",

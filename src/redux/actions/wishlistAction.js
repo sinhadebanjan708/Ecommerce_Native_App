@@ -329,57 +329,78 @@ export const addtoCart = (variantId) => async (dispatch) => {
 //     dispatch(globalLoaderClose());
 //   }
 // };
-export const deleteWishlistItem = (variantId,categoryId,subcategoryId) => async (dispatch) => {
-  try {
-    //   dispatch(storeEmailId(payload));
-    dispatch(globalLoaderOpen());
-     dispatch(wishlistToggled({ variantId, selected: false }));   // ← was missing
-    const response = await deleteWishlistItemService(variantId);
-    //  const refreshPromises = [
-    //   dispatch(fetchAllWishlistItems()),
-    // ];
- const refreshResult = await dispatch(fetchAllWishlistItems());
-    if (!refreshResult?.success) {
-      throw new Error(refreshResult?.message || "Wishlist refresh failed");
-    }
-    // if (subcategoryId) {
-    //   refreshPromises.push(
-    //     dispatch(fetchProductVariantBySubCategory(subcategoryId))
-    //   );
-    // } else if (categoryId) {
-    //   refreshPromises.push(
-    //     dispatch(fetchAllProductVariantByCategoryId(categoryId))
-    //   );
-    // }
+// export const deleteWishlistItem = (variantId,categoryId,subcategoryId) => async (dispatch) => {
+//   try {
+//     //   dispatch(storeEmailId(payload));
+//     dispatch(globalLoaderOpen());
+//      dispatch(wishlistToggled({ variantId, selected: false }));   // ← was missing
+//     const response = await deleteWishlistItemService(variantId);
+//     //  const refreshPromises = [
+//     //   dispatch(fetchAllWishlistItems()),
+//     // ];
+//  const refreshResult = await dispatch(fetchAllWishlistItems());
+//     if (!refreshResult?.success) {
+//       throw new Error(refreshResult?.message || "Wishlist refresh failed");
+//     }
+//     // if (subcategoryId) {
+//     //   refreshPromises.push(
+//     //     dispatch(fetchProductVariantBySubCategory(subcategoryId))
+//     //   );
+//     // } else if (categoryId) {
+//     //   refreshPromises.push(
+//     //     dispatch(fetchAllProductVariantByCategoryId(categoryId))
+//     //   );
+//     // }
 
-    // await Promise.all(refreshPromises);
-    //  dispatch(wishlistToggled({ variantId, selected: false }));
-    console.log('wishlist data__',response)
-    // dispatch(storeAllWishlistItems(response.items))
-         dispatch(
-        globalSnackOpen({
-        type: "success",
-        message: response?.message,
-        showButton: false,
-        autoClose: true,
-        duration: 2000,
-        })
-    )
-    return {
-      success: true,
-      data: response,
-    };
+//     // await Promise.all(refreshPromises);
+//     //  dispatch(wishlistToggled({ variantId, selected: false }));
+//     console.log('wishlist data__',response)
+//     // dispatch(storeAllWishlistItems(response.items))
+//          dispatch(
+//         globalSnackOpen({
+//         type: "success",
+//         message: response?.message,
+//         showButton: false,
+//         autoClose: true,
+//         duration: 2000,
+//         })
+//     )
+//     return {
+//       success: true,
+//       data: response,
+//     };
+//   } catch (err) {
+//      dispatch(wishlistToggled({ variantId, selected: true }));  // roll back
+//       dispatch(globalLoaderClose());
+//     return {
+//       success: false,
+//       message:
+//         err?.response?.data?.message ||
+//         err?.message ||
+//         "Unable to fetch Departments",
+//     };
+//   }finally{
+//     dispatch(globalLoaderClose());
+//   }
+// };
+export const deleteWishlistItem = (wishlistItem) => async (dispatch) => {
+  const { id, variant_id: variantId } = wishlistItem;
+  dispatch(globalLoaderOpen());
+  dispatch(wishlistToggled({ variantId, selected: false }));
+
+  try {
+    const response = await deleteWishlistItemService(id); // row ID for the API
+    await dispatch(fetchAllWishlistItems());
+    dispatch(globalSnackOpen({
+      type: "success", message: response?.message,
+      showButton: false, autoClose: true, duration: 2000,
+    }));
+    return { success: true, data: response };
   } catch (err) {
-     dispatch(wishlistToggled({ variantId, selected: true }));  // roll back
-      dispatch(globalLoaderClose());
-    return {
-      success: false,
-      message:
-        err?.response?.data?.message ||
-        err?.message ||
-        "Unable to fetch Departments",
-    };
-  }finally{
+    // restore the full item, so its row ID isn't lost
+    dispatch(wishlistToggled({ variantId, selected: true, item: wishlistItem }));
+    return { success: false, message: err?.response?.data?.message || err?.message };
+  } finally {
     dispatch(globalLoaderClose());
   }
 };

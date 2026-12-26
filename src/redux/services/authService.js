@@ -36,7 +36,7 @@ export const verifyLoginOTP = async (emailId, otp) => {
   const response = await axiosInstance.post(
     "/auth/login/verify-otp",
        emailId,
-      otp,
+       otp,
   );
 
   const data = response.data;
@@ -62,7 +62,7 @@ export const verifyLoginOTP = async (emailId, otp) => {
   if (!session.accessToken) {
     throw new Error("Access token missing from login response");
   }
-
+  console.log("session_address",session.address)
   // Persist session in SecureStore
   await saveAuthSession(session);
 

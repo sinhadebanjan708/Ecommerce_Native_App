@@ -26,6 +26,20 @@ const initialState = {
   emailId: null,
 };
 
+// above the slice
+const hasData = (value) =>
+  value != null &&
+  (Array.isArray(value)
+    ? value.length > 0
+    : typeof value === "object"
+    ? Object.keys(value).length > 0
+    : true);
+
+const pickDefaultAddress = (value) =>
+  Array.isArray(value)
+    ? value.find((a) => a?.is_default ?? a?.isDefault) ?? value[0] ?? null
+    : value;
+
 const authSlice = createSlice({
   name: "auth",
   initialState,
@@ -33,17 +47,31 @@ const authSlice = createSlice({
   reducers: {
     loginSuccess: (state, action) => {
       const session = action.payload;
-
+      console.log('mil_jaye',Object.keys(session))
       state.session = session;
         console.log('GTA 6',session)
+
+          // first candidate that actually contains data (not just non-null)
+      const found = [
+        session.address,
+        session.addresses,
+        session.user?.address,
+        session.user?.addresses,
+      ].find(hasData);
+
+      const address = hasData(found)
+        ? pickDefaultAddress(found)
+        : state.address ?? null;          // keep the existing address, never wipe it
+
+  state.session = { ...session, address };
       state.token = session.accessToken;
       state.refreshToken = session.refreshToken;
       state.accessToken = session.accessToken;
 
       state.user = session.user;
       state.loggedInUser = session.user;
-
-      state.address = session.addresses;
+      
+      state.address = address;  
       state.permissions = session.permissions ?? [];
       state.menus = session.menus ?? [];
 
@@ -92,7 +120,7 @@ const authSlice = createSlice({
 
       state.user = null;
       state.loggedInUser = null;
-
+      state.isGuest = false;
       state.address = null;
       state.permissions = [];
       state.menus = [];

@@ -23,7 +23,8 @@ export const saveAuthSession = async ({
   if (!accessToken || !refreshToken) {
     throw new Error("Access token or refresh token is missing.");
   }
-
+  console.log('jungle__',address)
+  console.log("SAVING ADDRESS:", JSON.stringify(address ?? {}).length, address);
   await Promise.all([
     SecureStore.setItemAsync(STORAGE_KEYS.ACCESS_TOKEN, accessToken),
 
@@ -54,6 +55,7 @@ export const saveAuthSession = async ({
       JSON.stringify(permissions ?? [])
     ),
   ]);
+  console.log("RAW STORED:", await SecureStore.getItemAsync(STORAGE_KEYS.ADDRESS));
 };
 
 export const getAuthSession = async () => {
@@ -74,14 +76,17 @@ export const getAuthSession = async () => {
     SecureStore.getItemAsync(STORAGE_KEYS.ADDRESS),
     SecureStore.getItemAsync(STORAGE_KEYS.PERMISSIONS),
   ]);
-
+const parsed = address ? JSON.parse(address) : null;
+const isEmpty =
+  !parsed ||
+  (Array.isArray(parsed) ? parsed.length === 0 : Object.keys(parsed).length === 0);
   return {
     accessToken,
     refreshToken,
     wishlistItemsCount: Number(wishlistItemsCount || 0),
     cartItemsCount: Number(cartItemsCount || 0),
     user: user ? JSON.parse(user) : null,
-    address: address ? JSON.parse(address) : null,
+    address: isEmpty ? null : parsed,
     permissions: permissions ? JSON.parse(permissions) : [],
   };
 };

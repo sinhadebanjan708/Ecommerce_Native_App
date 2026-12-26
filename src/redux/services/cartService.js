@@ -187,6 +187,45 @@ const session = await getAuthSession();
 
   return response.data;
 };
+// 
+// service: the explicit header overrides whatever the interceptor added
+export const mergeGuestCartService = async (accessToken,addressId) => {
+  const res = await axiosInstance.post(
+    "/customer/cart/merge",
+    {}, 
+    {
+      params: {
+        addressId,
+      },
+      headers: {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+    }
+  );
+  return res.data;
+};
+
+export const addtoCartFromVariantGuestService = async (variant_id) => {
+const session = await getAuthSession();
+
+//   console.log("view all add address", payload);
+
+  // if (!session?.accessToken) {
+  //   throw new Error("Access token not found. Please login again.");
+  // }
+  const response = await axiosInstance.post(
+    `/customer/cart/items`, {quantity:1,variant_id:variant_id},
+     {
+      headers: {
+        // Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+// 
 // export const createWishlistItem = async (item) => {
 //   await delay();
 

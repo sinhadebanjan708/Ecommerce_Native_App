@@ -25,7 +25,7 @@ import ProductVariantScreen from "../screens/ProductVariantScreen";
 import SavedAddressesScreen from "../screens/SavedAddresses";
 import ShopFrontScreen from "../screens/ShopFrontScreen";
 import WishlistScreen from "../screens/WishlistScreen";
-import CheckoutReviewScreen from "../screens/CheckoutOrderSummaryScreen";
+import CheckoutOrderSummaryScreen from "../screens/CheckoutOrderSummaryScreen";
 import CheckoutLoginScreen from "../screens/CheckoutLoginScreen";
 import NewUserSaveAddressScreen from "../screens/NewUserSaveAddressScreen";
 import { useSelector } from "react-redux";
@@ -206,8 +206,8 @@ function BagStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="BagHome" component={CartScreen} />
       <Stack.Screen
-        name="CheckoutReviewScreen"
-        component={CheckoutReviewScreen}
+        name="CheckoutOrderSummaryScreen"
+        component={CheckoutOrderSummaryScreen}
         options={{ animation: "slide_from_right" }}
       />
       <Stack.Screen
@@ -263,8 +263,8 @@ function ShopStack() {
         options={{ animation: "slide_from_right" }}
       />
       <Stack.Screen
-        name="CheckoutReviewScreen"
-        component={CheckoutReviewScreen}
+        name="CheckoutOrderSummaryScreen"
+        component={CheckoutOrderSummaryScreen}
         options={{ animation: "slide_from_right" }}
       />
 
@@ -329,7 +329,7 @@ export default function ProtectedTabNavigator() {
         }}
       />
 
-          <Tab.Screen
+        <Tab.Screen
           name="Bag"
           component={BagStack}          // was CartScreen
           options={{

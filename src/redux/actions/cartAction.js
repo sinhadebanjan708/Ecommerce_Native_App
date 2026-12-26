@@ -5,19 +5,26 @@ fetchCartItemsService,
 addtoCartService,
 deleteWishlistItemService,
 updateQuantitySizeService,
-deleteCartlistItemService
+deleteCartlistItemService,
+addtoCartFromVariantGuestService,
+mergeGuestCartService
 } from "../services/cartService";
-
+import {
+  saveAuthSession,
+ 
+} from "../../utils/authStorage";
 import {
   storeAllCartItems,
   storeProductVariantSubcat,
   setCartItemsCount,
+  storeAddedCartStatus,
   storeAllProducts,
   storeAllProductVariantsByCat,
   storeProductVariantProdVariantId,
 } from "../slices/cartSlice";
+import { loginSuccess } from "../slices/authSlice";
 import { globalSnackOpen } from "../slices/notificationSlice";
-
+import { deleteWishlistItem } from "./wishlistAction";
 import {
   globalLoaderOpen,
   globalLoaderClose,
@@ -147,7 +154,111 @@ export const addtoCart = (variantId) => async (dispatch) => {
   }
 };
 
+// export const addtoCartFromVariant = (variantId) => async (dispatch) => {
+//   try {
+//     //   dispatch(storeEmailId(payload));
+//     dispatch(globalLoaderOpen());
+//     const response = await addtoCartFromVariantGuestService(variantId);
+//     if(response?.success){
+//       dispatch(deleteWishlistItem(variantId))
+//       dispatch(fetchAllCartItems())
+//     }
+//     console.log('wishlist data__',response)
+//     // dispatch(storeAddedCartStatus(true))
+//   dispatch(globalSnackOpen({
+//       type: "success", message: response?.message || "Added to bag",
+//       showButton: false, autoClose: true, duration: 2000,
+//     }));
+//     return {
+//       success: true,
+//       data: response,
+//     };
+//   } catch (err) {
+//       dispatch(globalLoaderClose());
+//     return {
+//       success: false,
+//       message: err?.response?.data?.message || err?.message || "Unable to add to bag",
+//     };
+//   }finally{
+//     dispatch(globalLoaderClose());
+//   }
+// };
 
+export const addtoCartFromVariant = (variantId) => async (dispatch, getState) => {
+  dispatch(globalLoaderOpen());
+  try {
+    const response = await addtoCartFromVariantGuestService(variantId);
+    if (!response?.success) {
+      return { success: false, message: response?.message || "Unable to add to bag" };
+    }
+
+    await dispatch(fetchAllCartItems());
+
+    // find the wishlist row for this variant, if there is one
+    const wishlistItem = getState().wishlist?.wishlistItemsList?.find(
+      (w) => Number(w.variant_id) === Number(variantId)
+    );
+    console.log('deleted wihlist item id__',wishlistItem)
+    if (wishlistItem?.id) {
+      await dispatch(deleteWishlistItem(wishlistItem)); // deletes by wishlistItem.id
+    }
+
+    dispatch(globalSnackOpen({
+      type: "success", message: response?.message || "Added to bag",
+      showButton: false, autoClose: true, duration: 2000,
+    }));
+    return { success: true, data: response };
+  } catch (err) {
+    return {
+      success: false,
+      message: err?.response?.data?.message || err?.message || "Unable to add to bag",
+    };
+  } finally {
+    dispatch(globalLoaderClose());
+  }
+};
+
+         // must print "function"
+
+export const mergeCartGuestUser = (session,address_id) => async (dispatch) => {
+  dispatch(globalLoaderOpen());
+  try {
+    // 1. Save the session and update auth state
+    await (saveAuthSession(session));
+    dispatch(loginSuccess(session));
+
+    // 2. Merge the guest cart; a failure here must not undo the sign-in
+    let merged = false;
+    try {
+      // const guestId = await getOrCreateGuestId();
+      const response = await mergeGuestCartService(session.accessToken,address_id);
+      merged = response?.success === true;
+
+      await dispatch(fetchAllCartItems());   // the thunk, not the service 
+      if (merged) {
+        dispatch(globalSnackOpen({
+          type: "success",
+          message: response?.data?.message || "Your bag has been updated",
+          showButton: false, autoClose: true, duration: 2000,
+        }));
+      }
+    } catch (err) {
+      console.warn(
+        "Guest cart merge failed:",
+        err?.response?.data?.message || err?.message
+      );
+    }
+
+    return { success: true, merged };
+  } catch (err) {
+    return {
+      success: false,
+      message: err?.response?.data?.message || err?.message || "Unable to sign in",
+    };
+  } finally {
+    dispatch(globalLoaderClose());
+  }
+};
 export const deleteCartlistItem = (variantId) => async (dispatch) => {
   dispatch(globalLoaderOpen());
 
@@ -194,42 +305,42 @@ export const deleteCartlistItem = (variantId) => async (dispatch) => {
   } finally {
     dispatch(globalLoaderClose());
   }
-};
+}; 
 
-export const deleteWishlistItem = (variantId) => async (dispatch) => {
-  try {
-    //   dispatch(storeEmailId(payload));
-    dispatch(globalLoaderOpen());
-    const response = await deleteWishlistItemService(variantId);
-    dispatch(fetchAllWishlistItems())
-    console.log('wishlist data__',response)
-    // dispatch(storeAllWishlistItems(response.items))
-         dispatch(
-        globalSnackOpen({
-        type: "success",
-        message: response?.message,
-        showButton: false,
-        autoClose: true,
-        duration: 2000,
-        })
-    )
-    return {
-      success: true,
-      data: response,
-    };
-  } catch (err) {
-      dispatch(globalLoaderClose());
-    return {
-      success: false,
-      message:
-        err?.response?.data?.message ||
-        err?.message ||
-        "Unable to fetch Departments",
-    };
-  }finally{
-    dispatch(globalLoaderClose());
-  }
-};
+// export const deleteWishlistItem = (variantId) => async (dispatch) => {
+//   try {
+//     //   dispatch(storeEmailId(payload));
+//     dispatch(globalLoaderOpen());
+//     const response = await deleteWishlistItemService(variantId);
+//     dispatch(fetchAllWishlistItems())
+//     console.log('wishlist data__',response)
+//     // dispatch(storeAllWishlistItems(response.items))
+//          dispatch(
+//         globalSnackOpen({
+//         type: "success",
+//         message: response?.message,
+//         showButton: false,
+//         autoClose: true,
+//         duration: 2000,
+//         })
+//     )
+//     return {
+//       success: true,
+//       data: response,
+//     };
+//   } catch (err) {
+//       dispatch(globalLoaderClose());
+//     return {
+//       success: false,
+//       message:
+//         err?.response?.data?.message ||
+//         err?.message ||
+//         "Unable to fetch Departments",
+//     };
+//   }finally{
+//     dispatch(globalLoaderClose());
+//   }
+// };
 // addtoCartService
 export const fetchBrowserByDeptId = (deptId) => async (dispatch) => {
   try {

@@ -1,5 +1,6 @@
 
 import React, { useMemo, useState } from "react";
+import * as SecureStore from "expo-secure-store";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   View,
@@ -68,6 +69,7 @@ const INITIAL_WISHLIST = [
 const money = (value) => `₹${Number(value || 0).toFixed(2)}`;
 
 export default function CartScreen({ navigation }) {
+  const address = useSelector((state)=>state.auth.address)
     const wishlistItemsReducer= useSelector((state)=>state.wishlist?.wishlistItemsList);
     const IMAGE_BASE_URL = "https://placard-riverbank-paternity.ngrok-free.dev/api/ecommerce";
   const dispatch = useDispatch();
@@ -458,7 +460,6 @@ const updateQuantity = async (variant, action) => {
   const handleProceedToCheckout = async () => {
   try {
     const session = await getAuthSession();
-
     // Check login status
     const isLoggedIn = Boolean(
       session?.accessToken && session?.refreshToken
@@ -472,25 +473,34 @@ const updateQuantity = async (variant, action) => {
 
     const address = session?.address;
 
+    console.log('cart_screen',session?.address)
+
     const hasUserInformation =
       userInformation &&
       typeof userInformation === "object" &&
       Object.keys(userInformation).length > 0;
 
+    // const hasAddress =
+    //   address &&
+    //   typeof address === "object" &&
+    //   Object.keys(address).length > 0;
     const hasAddress =
-      address &&
-      typeof address === "object" &&
-      Object.keys(address).length > 0;
+  address &&
+  (Array.isArray(address) ? address.length > 0 : Object.keys(address).length > 0);
 
+if (hasAddress) {
+  await SecureStore.setItemAsync("user-address", JSON.stringify(address));
+}
+// otherwise keep whatever is already stored
     // Logged in + user information + address available
     if (isLoggedIn && hasUserInformation && hasAddress) {
       navigation.navigate("Bag", {
-        screen: "CheckoutReviewScreen",
+        screen: "CheckoutOrderSummaryScreen",
       });
     } else {
       // Not logged in or missing user/address information
       navigation.navigate("Bag", {
-        screen: "NewUserSaveAddressScreen",
+        screen: "CheckoutLoginScreen",
       });
     }
   } catch (error) {
@@ -498,7 +508,7 @@ const updateQuantity = async (variant, action) => {
 
     // If session cannot be read, don't bypass address collection
     navigation.navigate("Bag", {
-      screen: "NewUserSaveAddressScreen",
+      screen: "CheckoutLoginScreen",
     });
   }
 };

@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState,useCallback } from "react";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useSelector } from "react-redux";
 import {
   View,
   Text,
@@ -11,7 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-
+import { BackHandler, /* keep your other imports */ } from "react-native";
 /**
  * CheckoutReviewScreen
  *
@@ -89,7 +91,7 @@ const STEPS = [
 // ------------------------------------------------------------------
 // Screen
 // ------------------------------------------------------------------
-export default function CheckoutReviewScreen({
+export default function CheckoutOrderSummaryScreen({
   onBack,
   onShare,
   onChangeAddress,
@@ -126,9 +128,39 @@ export default function CheckoutReviewScreen({
   subtotal,
   tax,
 }) {
+  const navigation = useNavigation();
+  const isAuthenticated = useSelector(
+    (state) => state.auth.isAuthenticated
+  );
   const [deliveryMethod, setDeliveryMethod] = useState("standard");
   const [paymentMethod, setPaymentMethod] = useState("apple");
   const [itemsExpanded, setItemsExpanded] = useState(true);
+
+ useFocusEffect(
+    useCallback(() => {
+      const handleAndroidBack = () => {
+        // Only override Android back for logged-in users.
+        if (!isAuthenticated) {
+          return false;
+        }
+
+        if (navigation.canGoBack()) {
+          navigation.navigate("BagHome");
+        } else {
+          navigation.navigate("BagHome");
+        }
+
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        handleAndroidBack
+      );
+
+      return () => subscription.remove();
+    }, [navigation, isAuthenticated])
+  );
 
   const calculatedSubtotal = useMemo(
     () =>

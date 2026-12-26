@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useDispatch, useSelector } from "react-redux";
-
+import useWishlist from "../utils/useWishlist";
 // import {
 //   fetchProductVariantDetails,
 // } from "../redux/thunks/adminProduct.thunk";
@@ -394,7 +394,7 @@ export default function ProductVariantScreen({
       variantId: initialVariantId,
       productVariants = [],
     } = route.params || {};
-    
+  const cartItems = useSelector((s) => s.cart?.allCartItemsList);
  const productVariantDetail = useSelector((state)=>state.category.allProductVariantsListByProdVariants)
   const {
     variantDetails,
@@ -403,10 +403,16 @@ export default function ProductVariantScreen({
   } = useSelector(
     (state) => state.category
   );
+  const addedCartStatus= useSelector((state)=>state.cart?.addedCartStatus);
+  // const wishlistVariantIds = useMemo(
+  //   () => new Set((wishlistItems ?? []).map((w) => Number(w.variant_id))),
+  //   [wishlistItems]
+  // );
   const [selectedVariantId, setSelectedVariantId] =
   useState(initialVariantId);
   console.log('product variant screen__',variantDetails,productId,initialVariantId)
-
+const { isWishlisted, toggleWishlist } = useWishlist();
+const wishlisted = isWishlisted(selectedVariantId);
   const [activeImageIndex, setActiveImageIndex] =
     useState(0);
 
@@ -417,9 +423,12 @@ export default function ProductVariantScreen({
       sustainability: false,
     });
 
-  const [isWishlisted, setIsWishlisted] =
-    useState(false);
-
+  const isInBag = (cartItems ?? []).some(
+  (i) => Number(i.variantId ?? i.variant_id) === Number(selectedVariantId)
+);
+// const isWishlisted = wishlistVariantIds.has(Number(selectedVariantId));
+// const [isWishlisted, setIsWishlisted] =
+//     useState(wishlistVariantIds.has(Number(selectedVariantId)));
   // --------------------------------------------------
   // FETCH VARIANT DETAILS
   // --------------------------------------------------
@@ -1075,36 +1084,28 @@ export default function ProductVariantScreen({
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.favoriteButton}
-          onPress={async () => {
-            const response = await dispatch(actions.addItemstoWishlist(selectedVariantId))
-            setIsWishlisted((previous) => !previous)
-          }
-          }
+          onPress={() => toggleWishlist(selectedVariantId)}
         >
           <Ionicons
             name={
-              isWishlisted ? "heart" : "heart-outline"
+              wishlisted ? "heart" : "heart-outline"
             }
             size={24}
-            color={isWishlisted ? "#C51D23" : COLORS.black}
+            color={wishlisted ? "#C51D23" : COLORS.black}
           />
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.addToBagButton}
           activeOpacity={0.85}
-          onPress={() => {
-            // Connect your existing cart/add-to-bag thunk here.
-            console.log("Add to bag:", {
-              productId,
-              variantId: selectedVariantId,
-              sku: variantDetails.sku,
-              price: currentPrice,
-            });
-          }}
+           onPress={() =>
+              isInBag
+                ? navigation.navigate("Bag") // your cart route name
+                : dispatch(actions.addtoCartFromVariant(selectedVariantId))
+            }
         >
           <Text style={styles.addToBagText}>
-            Add to Bag  •  {formatPrice(currentPrice)}
+          {isInBag ? "Go to Bag" : `Add to Bag  •  ${formatPrice(currentPrice)}`}
           </Text>
         </TouchableOpacity>
       </View>

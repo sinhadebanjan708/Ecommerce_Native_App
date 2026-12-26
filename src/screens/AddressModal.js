@@ -504,7 +504,7 @@ const handleMapMessage = async (event) => {
         // Add address API CALL
     //   const dataAddress = await addAddress(payload);
        setLoading(true)
-        let obj = {email:payload.email, otp :formData.otp}
+        let obj = {email:payload.email, otp:formData.otp}
         let response =  await addAddress(finalPayload)
         console.log('otp input to be given__',response)
         setCaptureAddressResponse(response?.success)

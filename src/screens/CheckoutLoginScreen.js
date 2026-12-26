@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-
 import {
   View,
   Text,
+  Image,
   TextInput,
   TouchableOpacity,
   ScrollView,
@@ -11,78 +11,123 @@ import {
   StyleSheet,
   SafeAreaView,
   ActivityIndicator,
+  LayoutAnimation,
+  UIManager,
 } from "react-native";
 
+import { Ionicons } from "@expo/vector-icons";
 import { useDispatch, useSelector } from "react-redux";
 
 import * as actions from "../redux/actions";
-
 import { saveAuthSession } from "../utils/authStorage";
-
 import {
   globalLoaderClose,
   globalLoaderOpen,
 } from "../redux/slices/globalSlice";
+import { globalAlertOpen } from "../redux/slices/notificationSlice";
 
-import { loginSuccess } from "../redux/slices/authSlice";
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
-import {
-  globalAlertOpen,
-} from "../redux/slices/notificationSlice";
+// --------------------------------------------------
+// PREDEFINED ORDER (used when no orderSummary.items is passed)
+// --------------------------------------------------
 
-import AddressModal from "./AddressModal";
+const DEFAULT_ORDER = {
+  currency: "₹",
+  shipping: 0,
+  discount: 0,
+  items: [
+    {
+      id: "demo-1",
+      name: "Heavyweight Boxy Tee",
+      color: "Washed Charcoal",
+      size: "M",
+      quantity: 1,
+      price: 1499,
+      image: null,
+    },
+    {
+      id: "demo-2",
+      name: "Relaxed Linen Shirt",
+      color: "Olive",
+      size: "L",
+      quantity: 2,
+      price: 2299,
+      image: null,
+    },
+  ],
+};
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CheckoutLoginScreen = ({
   navigation,
   orderSummary = {},
   onPasswordLogin,
-  onContinueAsGuest,
 }) => {
   const dispatch = useDispatch();
-
-  const { loading } = useSelector(
-    (state) => state.auth
-  );
-
+  const { loading } = useSelector((state) => state.auth);
+  const user = useSelector((state)=> state.auth.user)
+    const {totalAmount,
+      totalQuantity,
+   } = useSelector((state)=>state.cart)
   const [email, setEmail] = useState("");
   const [activeTab, setActiveTab] = useState("OTP");
-
   const [userExists, setUserExists] = useState(null);
-
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
-
   const [showPassword, setShowPassword] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(true);
 
-  const [addressModalVisible, setAddressModalVisible] =
-    useState(false);
+  // --------------------------------------------------
+  // ORDER SUMMARY DATA
+  // --------------------------------------------------
+  const money = (value) => `₹${Number(value || 0).toFixed(2)}`;
+  const addTaxPaymentTotalAmount = (amountTotal)=>{
+    if(amountTotal == 0 || amountTotal == 0.0){
+        return money(Number(amountTotal))
+    }else if(amountTotal > 0){
+        return money(Number(amountTotal) + 8.50)
+    }
+  }
 
-  const [addressLoading, setAddressLoading] =
-    useState(false);
+  const getUnitPrice = (item) => {
+  const v = item?.variant ?? {};
+  const sale = Number(v.sale_price ?? v.salePrice ?? 0);
+  const base = Number(v.price ?? item?.price ?? 0);
 
-  const [address, setAddress] = useState({
-    full_name: "",
-    address1: "",
-    city: "",
-    pincode: "",
-    state: "",
-  });
+  return sale > 0 && (base === 0 || sale < base) ? sale : base;
+};
 
-  // ORDER SUMMARY
 
-  const itemCount = Number(orderSummary.itemCount ?? 0);
 
-  const subtotal = Number(orderSummary.subtotal ?? 0);
+const allCartItemsList = useSelector((state) => state.cart?.allCartItemsList);
 
-  const shipping = Number(orderSummary.shipping ?? 0);
+const cartItems = Array.isArray(allCartItemsList) ? allCartItemsList : [];
 
-  const discount = Number(orderSummary.discount ?? 0);
+const currency = orderSummary.currency || DEFAULT_ORDER.currency;
 
-  const total = Number(
-    orderSummary.total ?? subtotal + shipping - discount
-  );
+const itemCount = cartItems.reduce(
+  (sum, item) => sum + Number(item.quantity ?? 1),
+  0
+);
 
-  const currency = orderSummary.currency || "₹";
+const subtotal = Number(
+  orderSummary.subtotal ??
+    cartItems.reduce(
+      (sum, item) => sum + getUnitPrice(item) * Number(item.quantity ?? 1),
+      0
+    )
+);
+
+const shipping = Number(orderSummary.shipping ?? 0);
+const discount = Number(orderSummary.discount ?? 0);
+const total = Number(orderSummary.total ?? subtotal + shipping - discount);
 
   const formatMoney = (value) =>
     `${currency}${Number(value || 0).toLocaleString("en-IN", {
@@ -90,9 +135,16 @@ const CheckoutLoginScreen = ({
       maximumFractionDigits: 2,
     })}`;
 
-  // GLOBAL ALERT
+  const toggleSummary = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSummaryOpen((value) => !value);
+  };
 
-  const showAlert = (type, title, message) => {
+  // --------------------------------------------------
+  // HELPERS
+  // --------------------------------------------------
+
+  const showAlert = (type, title, message, duration = 2000) => {
     dispatch(
       globalAlertOpen({
         type,
@@ -100,21 +152,10 @@ const CheckoutLoginScreen = ({
         message,
         showButton: false,
         autoClose: true,
-        duration: 2500,
+        duration,
       })
     );
   };
-
-  // ADDRESS UPDATE
-
-  const updateAddress = (key, value) => {
-    setAddress((previous) => ({
-      ...previous,
-      [key]: value,
-    }));
-  };
-
-  // EMAIL VALIDATION
 
   const validateEmail = () => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -122,94 +163,100 @@ const CheckoutLoginScreen = ({
     if (!normalizedEmail) {
       showAlert(
         "error",
-        "Email required",
-        "Please enter your email address."
+        "Email Required",
+        "Email required. Please enter your email address."
       );
-
       return null;
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(normalizedEmail)) {
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
       showAlert(
         "error",
-        "Invalid email",
-        "Please enter a valid email address."
+        "Need a valid Email",
+        "Invalid email. Please enter a valid email address."
       );
-
       return null;
     }
 
     return normalizedEmail;
   };
 
-  // CHECK EXISTING USER
+  // --------------------------------------------------
+  // STEP 1: CHECK EXISTING USER (matches LoginScreen flow)
+  // --------------------------------------------------
 
   const checkExistingUser = async () => {
     const normalizedEmail = validateEmail();
-
     if (!normalizedEmail) return;
 
     try {
-      dispatch(globalLoaderOpen());
+      dispatch(globalLoaderOpen({ message: "Loading..." }));
+      setEmail(normalizedEmail);
 
-      const response = await dispatch(
-        actions.checkAvailableUser(normalizedEmail)
-      );
+      try {
+        const response = await dispatch(
+          actions.checkAvailableUser(normalizedEmail)
+        );
 
-      if (response?.success === true) {
-        setUserExists(false);
-        setOtp("");
-        setAddressModalVisible(true);
-
-        return;
-      }
-
-      if (response?.success === false) {
-        throw response?.error ||
-          new Error(
-            response?.message || "Unable to check account."
-          );
-      }
-
-    } catch (error) {
-      const status =
-        error?.response?.status ?? error?.status;
-
-      if (status === 409) {
-        setUserExists(true);
-
-        if (activeTab === "OTP") {
-          try {
-            await dispatch(
-              actions.userLoginOTP(normalizedEmail)
-            );
-
-            setOtp("");
-
-            showAlert(
-              "success",
-              "OTP sent",
-              "A verification code has been sent to your email."
-            );
-
-          } catch (otpError) {
-            setUserExists(null);
-
-            showAlert(
-              "error",
-              "OTP sending failed",
-              otpError?.response?.data?.message ||
-                otpError?.message ||
-                "Unable to send OTP. Please try again."
-            );
-          }
+        // API returned success (200): New user -> navigate to save address screen
+        if (response?.success === true) {
+          setUserExists(false);
+          setOtp("");
+          navigation.navigate("NewUserSaveAddressScreen", {
+            email: normalizedEmail,
+            isNewUser: true,
+            orderSummary,
+          });
+          return;
         }
 
-        return;
-      }
+        if (response?.success === false) {
+          throw (
+            response?.error ||
+            new Error(response?.message || "Unable to check account.")
+          );
+        }
 
+        throw new Error(
+          response?.message || "Unexpected response while checking account."
+        );
+      } catch (error) {
+        const status = error?.response?.status ?? error?.status;
+
+        // HTTP 409 means user already exists
+        if (status === 409) {
+          setUserExists(true);
+
+          if (activeTab === "OTP") {
+            try {
+              await dispatch(actions.userLoginOTP(normalizedEmail));
+              setOtp("");
+              showAlert(
+                "success",
+                "OTP Sent",
+                "A verification code has been sent to your email."
+              );
+            } catch (otpError) {
+              setUserExists(null);
+              showAlert(
+                "error",
+                "OTP Sending Failed!",
+                otpError?.response?.data?.message ||
+                  otpError?.message ||
+                  "Unable to send OTP. Please try again."
+              );
+            }
+          } else {
+            setUserExists(true);
+          }
+
+          return;
+        }
+
+        // Any error other than 409 is a real API error
+        throw error;
+      }
+    } catch (error) {
       showAlert(
         "error",
         "Unable to continue",
@@ -217,109 +264,234 @@ const CheckoutLoginScreen = ({
           error?.message ||
           "Something went wrong. Please try again."
       );
-
     } finally {
       dispatch(globalLoaderClose());
     }
   };
 
-  // VERIFY OTP
+  // --------------------------------------------------
+  // STEP 2: VERIFY OTP (matches LoginScreen flow + proper dispatch/storage)
+  // --------------------------------------------------
+     console.log("asian paints___", navigation.getState()?.routeNames);
+ 
+// const verifyOtp = async () => {
+//   const normalizedEmail = email.trim().toLowerCase();
+//   const normalizedOtp = otp.trim();
 
-  const verifyOtp = async () => {
-    if (!otp.trim()) {
-      showAlert(
-        "error",
-        "OTP required",
-        "Please enter your verification code."
-      );
+//   if (!normalizedOtp) {
+//     showAlert(
+//       "error",
+//       "OTP Verification Failure!",
+//       "OTP required. Please enter your verification code."
+//     );
+//     return;
+//   }
 
-      return;
+//   if (normalizedOtp.length !== 6) {
+//     showAlert(
+//       "error",
+//       "Invalid OTP",
+//       "Please enter the 6-digit verification code."
+//     );
+//     return;
+//   }
+
+//   try {
+//     dispatch(globalLoaderOpen({ message: "Verifying OTP..." }));
+
+//     const response = await dispatch(
+//       actions.verifyLoginotp({
+//         email: normalizedEmail,
+//         otp: normalizedOtp,
+//       },false)
+//     );
+
+//     const session = response?.data ?? response;
+
+//     const accessToken =
+//       session?.accessToken ?? session?.access_token;
+
+//     const refreshToken =
+//       session?.refreshToken ?? session?.refresh_token;
+
+//     const user =
+//       session?.user ??
+//       session?.userDetails ??
+//       session?.customer ??
+//       null;
+
+//     const address =
+//       session?.addresses ?? user.addresses ?? {};
+
+//     // const addressData = Array.isArray(addresses)
+//     //   ? addresses[0] ?? null
+//     //   : addresses;
+
+//     const permissions =
+//       session?.permissions ?? user?.permissions ?? [];
+
+//     if (!accessToken || !refreshToken) {
+//       throw new Error("Authentication tokens are missing.");
+//     }
+
+//     const sessionCopy = {
+//       accessToken,
+//       refreshToken,
+//       user,
+//       address,
+//       permissions,
+//     };
+
+//     console.log("OTP USER:", user);
+//     console.log("OTP ADDRESS:", address);
+
+//     if (user?.id) {
+//       const mergeResponse = await dispatch(
+//         actions.mergeCartGuestUser(
+//           sessionCopy,
+//           address?.id ?? null
+//         )
+//       );
+
+//       if (!mergeResponse?.success) {
+//         throw new Error(
+//           mergeResponse?.message || "Unable to complete login."
+//         );
+//       }
+
+//       navigation.navigate("CheckoutOrderSummaryScreen");
+//     } else {
+//       navigation.navigate("NewUserSaveAddressScreen", {
+//         email: normalizedEmail,
+//         isNewUser: false,
+//         user,
+//         address: addressData,
+//         orderSummary,
+//       });
+//     }
+
+//   } catch (error) {
+//     showAlert(
+//       "error",
+//       "Verification Failed!",
+//       error?.response?.data?.message ||
+//         error?.message ||
+//         "Invalid or expired OTP."
+//     );
+//   } finally {
+//     dispatch(globalLoaderClose());
+//   }
+// };
+
+
+  // --------------------------------------------------
+  // PASSWORD LOGIN
+  // --------------------------------------------------
+// helper: first value that actually has data, as a single address object
+const hasData = (v) =>
+  v != null &&
+  (Array.isArray(v)
+    ? v.length > 0
+    : typeof v === "object"
+    ? Object.keys(v).length > 0
+    : true);
+
+const pickAddress = (...candidates) => {
+  const found = candidates.find(hasData);
+  if (!found) return null;
+  return Array.isArray(found)
+    ? found.find((a) => a?.is_default ?? a?.isDefault) ?? found[0] ?? null
+    : found;
+};
+
+const verifyOtp = async () => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedOtp = otp.trim();
+
+  if (!normalizedOtp) {
+    showAlert("error", "OTP Verification Failure!",
+      "OTP required. Please enter your verification code.");
+    return;
+  }
+
+  if (normalizedOtp.length !== 6) {
+    showAlert("error", "Invalid OTP",
+      "Please enter the 6-digit verification code.");
+    return;
+  }
+
+  try {
+    dispatch(globalLoaderOpen({ message: "Verifying OTP..." }));
+
+    const response = await dispatch(
+      actions.verifyLoginotp(
+        { email: normalizedEmail, otp: normalizedOtp },
+        false
+      )
+    );
+
+    if (!response?.success) {
+      throw new Error(response?.message || "OTP verification failed");
     }
 
-    if (otp.trim().length !== 6) {
-      showAlert(
-        "error",
-        "Invalid OTP",
-        "Please enter the 6-digit verification code."
-      );
+    const session = response.data?.data ?? response.data ?? {};
 
-      return;
+    const accessToken = session?.accessToken ?? session?.access_token;
+    const refreshToken = session?.refreshToken ?? session?.refresh_token;
+
+    const user =
+      session?.user ?? session?.userDetails ?? session?.customer ?? null;
+
+    const address = pickAddress(
+      session?.address,
+      session?.addresses,
+      user?.address,
+      user?.addresses
+    );
+
+    const permissions = session?.permissions ?? user?.permissions ?? [];
+
+    if (!accessToken || !refreshToken) {
+      throw new Error("Authentication tokens are missing.");
     }
 
-    try {
-      dispatch(globalLoaderOpen());
+    const sessionCopy = { accessToken, refreshToken, user, address, permissions };
 
-      let session = await dispatch(
-        actions.verifyLoginotp({
-          email: email.trim().toLowerCase(),
-          otp: otp.trim(),
-        })
+    if (user?.id) {
+      const mergeResponse = await dispatch(
+        actions.mergeCartGuestUser(sessionCopy, address?.id ?? null)
       );
 
-      session = session?.data ?? session;
-
-      const accessToken =
-        session?.accessToken ?? session?.access_token;
-
-      const refreshToken =
-        session?.refreshToken ?? session?.refresh_token;
-
-      const user =
-        session?.user ??
-        session?.userDetails ??
-        session?.customer ??
-        {};
-
-      const addressData =
-        session?.addresses ?? user?.addresses ?? {};
-
-      const permissions =
-        session?.permissions ?? user?.permissions ?? [];
-
-      if (!accessToken || !refreshToken) {
-        throw new Error("Authentication tokens are missing.");
+      if (!mergeResponse?.success) {
+        throw new Error(mergeResponse?.message || "Unable to complete login.");
       }
 
-      const sessionCopy = {
-        accessToken,
-        refreshToken,
+      navigation.navigate("CheckoutOrderSummaryScreen");
+    } else {
+      navigation.navigate("NewUserSaveAddressScreen", {
+        email: normalizedEmail,
+        isNewUser: false,
         user,
-        address: addressData,
-        permissions,
-      };
-
-      await saveAuthSession(sessionCopy);
-
-      dispatch(loginSuccess(sessionCopy));
-      navigation.navigate("Bag", { screen: "CheckoutReviewScreen" })
-    } catch (error) {
-      showAlert(
-        "error",
-        "Verification failed",
-        error?.response?.data?.message ||
-          error?.message ||
-          "Invalid or expired OTP."
-      );
-
-    } finally {
-      dispatch(globalLoaderClose());
+        address,
+        orderSummary,
+      });
     }
-  };
-
-  // PASSWORD LOGIN
-
+  } catch (error) {
+    showAlert(
+      "error",
+      "Verification Failed!",
+      error?.response?.data?.message || error?.message || "Invalid or expired OTP."
+    );
+  } finally {
+    dispatch(globalLoaderClose());
+  }
+};
   const submitPasswordLogin = async () => {
     const normalizedEmail = validateEmail();
-
     if (!normalizedEmail) return;
 
     if (!password.trim()) {
-      showAlert(
-        "error",
-        "Password required",
-        "Please enter your password."
-      );
-
+      showAlert("error", "Password required", "Please enter your password.");
       return;
     }
 
@@ -329,18 +501,16 @@ const CheckoutLoginScreen = ({
         "Password login not connected",
         "Connect your password-login API using the onPasswordLogin prop."
       );
-
       return;
     }
 
     try {
-      dispatch(globalLoaderOpen());
-
-      await onPasswordLogin({
+      dispatch(globalLoaderOpen({ message: "Signing in..." }));
+      await onPasswordLogin({ email: normalizedEmail, password });
+      navigation.navigate("NewUserSaveAddressScreen", {
         email: normalizedEmail,
-        password,
+        orderSummary,
       });
-
     } catch (error) {
       showAlert(
         "error",
@@ -349,21 +519,24 @@ const CheckoutLoginScreen = ({
           error?.message ||
           "Unable to sign in. Please try again."
       );
-
     } finally {
       dispatch(globalLoaderClose());
     }
   };
-
-  // TAB CHANGE
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     setUserExists(null);
     setOtp("");
     setPassword("");
+    setShowPassword(false);
   };
-    return (
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
+
+  return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         style={styles.flex}
@@ -374,132 +547,139 @@ const CheckoutLoginScreen = ({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {/* ================================================ */}
+          {/* ORDER SUMMARY ACCORDION                          */}
+          {/* ================================================ */}
 
-          {/* ORDER TOTAL */}
+          <View style={styles.accordion}>
+            <TouchableOpacity
+              style={styles.accordionHeader}
+              onPress={toggleSummary}
+              activeOpacity={0.85}
+            >
+              <View style={styles.accordionLeft}>
+                <Ionicons name="bag-handle-outline" size={20} color="#111111" />
 
-          <View style={styles.orderCard}>
-
-            <View style={styles.orderTopRow}>
-              <View>
-                <Text style={styles.orderEyebrow}>
-                  YOUR ELVERO ORDER
-                </Text>
-
-                <Text style={styles.orderTitle}>
-                  Order summary
-                </Text>
+                <View>
+                  <Text style={styles.accordionTitle}>Order summary</Text>
+                  <Text style={styles.accordionSub}>
+                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                  </Text>
+                </View>
               </View>
 
-              <View style={styles.itemCountPill}>
-                <Text style={styles.itemCountText}>
-                  {itemCount} {itemCount === 1 ? "ITEM" : "ITEMS"}
-                </Text>
+              <View style={styles.accordionRight}>
+                <Text style={styles.accordionTotal}>{formatMoney(total)}</Text>
+
+                <Ionicons
+                  name={summaryOpen ? "chevron-up" : "chevron-down"}
+                  size={20}
+                  color="#111111"
+                />
               </View>
-            </View>
+            </TouchableOpacity>
 
-            <View style={styles.orderDivider} />
+            {summaryOpen && (
+              <View style={styles.accordionBody}>
+                {cartItems && cartItems?.length > 0 && cartItems?.map((item, index) => (
+                  <View
+                    key={String(item.id ?? index)}
+                    style={[
+                      styles.itemRow,
+                      index === cartItems.length - 1 && styles.itemRowLast,
+                    ]}
+                  >
+                    {item.image ? (
+                      <Image
+                        source={{ uri: item.image }}
+                        style={styles.itemImage}
+                      />
+                    ) : (
+                      <View style={[styles.itemImage, styles.itemImageEmpty]}>
+                        <Ionicons
+                          name="shirt-outline"
+                          size={22}
+                          color="#8A8A8A"
+                        />
+                      </View>
+                    )}
 
-            <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>Subtotal</Text>
+                    <View style={styles.itemInfo}>
+                      <Text style={styles.itemName} numberOfLines={2}>
+                        {item.product.name}
+                      </Text>
 
-              <Text style={styles.priceValue}>
-                {formatMoney(subtotal)}
-              </Text>
-            </View>
+                      <Text style={styles.itemMeta}>
+                        {[item.color, item.size && `Size ${item.size}`]
+                          .filter(Boolean)
+                          .join(" • ")}
+                      </Text>
 
-            <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>Delivery</Text>
+                      <Text style={styles.itemQty}>
+                        Qty {item.quantity ?? 1}
+                      </Text>
+                    </View>
 
-              <Text style={styles.priceValue}>
-                {shipping <= 0 ? "FREE" : formatMoney(shipping)}
-              </Text>
-            </View>
+                    <Text style={styles.itemPrice}>
+                      {formatMoney(getUnitPrice(item) * Number(item.quantity ?? 1))}
+                    </Text>
+                  </View>
+                ))}
 
-            {discount > 0 && (
-              <View style={styles.priceRow}>
-                <Text style={styles.discountLabel}>
-                  Discount
-                </Text>
+                <View style={styles.summaryDivider} />
 
-                <Text style={styles.discountValue}>
-                  −{formatMoney(discount)}
-                </Text>
+                <View style={styles.priceRow}>
+                  <Text style={styles.priceLabel}>Subtotal</Text>
+                  <Text style={styles.priceValue}>{formatMoney(totalAmount)}</Text>
+                </View>
+
+                <View style={styles.priceRow}>
+                  <Text style={styles.priceLabel}>Delivery</Text>
+                  <Text style={styles.priceValue}>
+                    {shipping <= 0 ? "FREE" : formatMoney(shipping)}
+                  </Text>
+                </View>
+
+                {discount > 0 && (
+                  <View style={styles.priceRow}>
+                    <Text style={styles.discountLabel}>Discount</Text>
+                    <Text style={styles.discountValue}>
+                      −{formatMoney(discount)}
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.summaryDivider} />
+
+                <View style={styles.totalRow}>
+                  <View>
+                    <Text style={styles.totalLabel}>TOTAL PAYABLE</Text>
+                    <Text style={styles.totalHint}>
+                      Inclusive of applicable taxes
+                    </Text>
+                  </View>
+
+                  <Text style={styles.totalValue}>{addTaxPaymentTotalAmount(total)}</Text>
+                </View>
               </View>
             )}
-
-            <View style={styles.totalDivider} />
-
-            <View style={styles.totalRow}>
-              <View>
-                <Text style={styles.totalLabel}>
-                  TOTAL PAYABLE
-                </Text>
-
-                <Text style={styles.totalHint}>
-                  Inclusive of applicable taxes
-                </Text>
-              </View>
-
-              <Text style={styles.totalValue}>
-                {formatMoney(total)}
-              </Text>
-            </View>
-
           </View>
 
-          {/* BRAND */}
-
-          <View style={styles.brandRow}>
-            <View>
-              <Text style={styles.brand}>ELVERO.</Text>
-
-              <Text style={styles.brandCaption}>
-                THE ART OF EVERYDAY STYLE
-              </Text>
-            </View>
-
-            <View style={styles.brandMark}>
-              <Text style={styles.brandMarkText}>E</Text>
-            </View>
-          </View>
-
-          {/* WELCOME */}
-
-          <View style={styles.welcomeSection}>
-            <Text style={styles.eyebrow}>
-              YOUR PERSONAL SPACE
-            </Text>
-
-            <Text style={styles.heading}>
-              Welcome{"\n"}back.
-            </Text>
-
-            <Text style={styles.subtitle}>
-              Sign in to continue securely with your order.
-            </Text>
-          </View>
-
-          {/* LOGIN CARD */}
+          {/* ================================================ */}
+          {/* LOGIN                                            */}
+          {/* ================================================ */}
 
           <View style={styles.authCard}>
-
-            <Text style={styles.cardHeading}>
-              Sign in to Elvero
-            </Text>
+            <Text style={styles.cardHeading}>Sign in to continue</Text>
 
             <Text style={styles.cardSubtitle}>
-              Choose how you would like to access your account.
+              Log in to complete your order securely.
             </Text>
 
-            {/* LOGIN TABS */}
-
+            {/* TABS */}
             <View style={styles.tabs}>
-
               <TouchableOpacity
-                style={[
-                  styles.tab,
-                  activeTab === "OTP" && styles.activeTab,
-                ]}
+                style={[styles.tab, activeTab === "OTP" && styles.activeTab]}
                 onPress={() => handleTabChange("OTP")}
                 activeOpacity={0.85}
               >
@@ -527,26 +707,16 @@ const CheckoutLoginScreen = ({
                     activeTab === "PASSWORD" && styles.activeTabText,
                   ]}
                 >
-                  Password
+                  Email & Password
                 </Text>
               </TouchableOpacity>
-
             </View>
 
             {/* EMAIL */}
-
-            <View style={styles.emailHeader}>
-              <Text style={styles.sectionLabel}>
-                EMAIL ADDRESS
-              </Text>
-
-              <Text style={styles.priority}>
-                MEMBER ACCESS
-              </Text>
-            </View>
+            <Text style={styles.sectionLabel}>EMAIL ADDRESS</Text>
 
             <View style={styles.inputContainer}>
-              <Text style={styles.inputIcon}>✉</Text>
+              <Ionicons name="mail-outline" size={18} color="#444444" />
 
               <TextInput
                 style={styles.textInput}
@@ -561,8 +731,9 @@ const CheckoutLoginScreen = ({
                   setUserExists(null);
                   setOtp("");
                 }}
-                returnKeyType={
-                  activeTab === "PASSWORD" ? "next" : "done"
+                returnKeyType={activeTab === "PASSWORD" ? "next" : "done"}
+                onSubmitEditing={
+                  activeTab === "OTP" ? checkExistingUser : undefined
                 }
               />
             </View>
@@ -570,19 +741,13 @@ const CheckoutLoginScreen = ({
             <Text style={styles.helperText}>
               {activeTab === "OTP"
                 ? "We'll send a secure verification code to your inbox."
-                : "Enter your registered email and password to continue."}
+                : "Enter your registered email and password."}
             </Text>
 
-            {/* PASSWORD FIELD */}
-
+            {/* PASSWORD */}
             {activeTab === "PASSWORD" && (
-              <View
-                style={[
-                  styles.inputContainer,
-                  styles.passwordContainer,
-                ]}
-              >
-                <Text style={styles.inputIcon}>⌑</Text>
+              <View style={[styles.inputContainer, styles.passwordContainer]}>
+                <Ionicons name="lock-closed-outline" size={18} color="#444444" />
 
                 <TextInput
                   style={styles.textInput}
@@ -597,9 +762,7 @@ const CheckoutLoginScreen = ({
                 />
 
                 <TouchableOpacity
-                  onPress={() =>
-                    setShowPassword((value) => !value)
-                  }
+                  onPress={() => setShowPassword((value) => !value)}
                   hitSlop={10}
                 >
                   <Text style={styles.showPasswordText}>
@@ -609,53 +772,32 @@ const CheckoutLoginScreen = ({
               </View>
             )}
 
-            {/* CONTINUE / SIGN IN */}
-
+            {/* PRIMARY BUTTON */}
             <TouchableOpacity
-              style={[
-                styles.primaryButton,
-                loading && styles.disabledButton,
-              ]}
+              style={[styles.primaryButton, loading && styles.disabledButton]}
               onPress={
-                activeTab === "OTP"
-                  ? checkExistingUser
-                  : submitPasswordLogin
+                activeTab === "OTP" ? checkExistingUser : submitPasswordLogin
               }
               disabled={loading}
               activeOpacity={0.85}
             >
               {loading ? (
-                <ActivityIndicator
-                  color="#FFFFFF"
-                  size="small"
-                />
+                <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <Text style={styles.primaryButtonText}>
-                  {activeTab === "OTP"
-                    ? "CONTINUE  →"
-                    : "SIGN IN  →"}
+                  {activeTab === "OTP" ? "CONTINUE  →" : "SIGN IN  →"}
                 </Text>
               )}
             </TouchableOpacity>
 
             {/* OTP VERIFICATION */}
-
             {userExists === true && activeTab === "OTP" && (
               <View style={styles.otpSection}>
+                <Text style={styles.otpTitle}>Verify your identity</Text>
 
-                <View style={styles.otpHeader}>
-                  <View style={styles.otpCopy}>
-                    <Text style={styles.otpTitle}>
-                      Verify your identity
-                    </Text>
-
-                    <Text style={styles.otpDescription}>
-                      Enter the 6-digit code sent to your email.
-                    </Text>
-                  </View>
-
-                  <Text style={styles.otpIcon}>✦</Text>
-                </View>
+                <Text style={styles.otpDescription}>
+                  Enter the 6-digit code sent to your email.
+                </Text>
 
                 <TextInput
                   style={styles.otpInput}
@@ -664,9 +806,9 @@ const CheckoutLoginScreen = ({
                   keyboardType="number-pad"
                   maxLength={6}
                   value={otp}
-                  onChangeText={(value) =>
-                    setOtp(value.replace(/[^0-9]/g, ""))
-                  }
+                  onChangeText={(value) => setOtp(value.replace(/[^0-9]/g, ""))}
+                  returnKeyType="done"
+                  onSubmitEditing={verifyOtp}
                 />
 
                 <TouchableOpacity
@@ -687,82 +829,44 @@ const CheckoutLoginScreen = ({
                   )}
                 </TouchableOpacity>
 
+                <TouchableOpacity
+                  onPress={checkExistingUser}
+                  disabled={loading}
+                  style={styles.resendButton}
+                  hitSlop={10}
+                >
+                  <Text
+                    style={[
+                      styles.resendText,
+                      loading && styles.disabledButton,
+                    ]}
+                  >
+                    Resend code
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
-
           </View>
 
-          {/* GUEST ACCESS */}
-
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-
-            <Text style={styles.dividerText}>
-              OR EXPLORE WITHOUT SIGNING IN
-            </Text>
-
-            <View style={styles.dividerLine} />
-          </View>
-
-          <TouchableOpacity
-            style={styles.guestButton}
-            activeOpacity={0.8}
-            onPress={onContinueAsGuest}
-          >
-            <Text style={styles.guestText}>
-              Continue as Guest
-            </Text>
-
-            <Text style={styles.guestArrow}>→</Text>
-          </TouchableOpacity>
-
-          {/* FOOTER */}
-
-          <View style={styles.footer}>
-            <Text style={styles.footerBrand}>ELVERO.</Text>
-
-            <Text style={styles.terms}>
-              By continuing, you agree to our{" "}
-              <Text style={styles.underline}>
-                Terms of Service
-              </Text>
-              {" "}and{" "}
-              <Text style={styles.underline}>
-                Privacy Policy
-              </Text>.
-            </Text>
-
-            <Text style={styles.copyright}>
-              © ELVERO — ALL RIGHTS RESERVED
-            </Text>
-          </View>
-
+          <Text style={styles.terms}>
+            By continuing, you agree to our{" "}
+            <Text style={styles.underline}>Terms of Service</Text> and{" "}
+            <Text style={styles.underline}>Privacy Policy</Text>.
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* NEW USER ADDRESS MODAL */}
-
-      <AddressModal
-        email={email.trim().toLowerCase()}
-        address={address}
-        addressModalVisible={addressModalVisible}
-        addressLoading={addressLoading}
-        setAddressModalVisible={setAddressModalVisible}
-        setAddressLoading={setAddressLoading}
-        updateAddress={updateAddress}
-      />
-
     </SafeAreaView>
   );
 };
 
 export default CheckoutLoginScreen;
 
-const styles = StyleSheet.create({
+// --------------------------------------------------
+// STYLES
+// --------------------------------------------------
 
-  flex: {
-    flex: 1,
-  },
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
 
   safeArea: {
     flex: 1,
@@ -771,57 +875,130 @@ const styles = StyleSheet.create({
 
   container: {
     paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingTop: 0,
     paddingBottom: 38,
+    marginTop: 20,
   },
 
-  // ORDER SUMMARY
-
-  orderCard: {
-    backgroundColor: "#111111",
+  // ACCORDION
+  accordion: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#EAEAEA",
     borderRadius: 18,
-    padding: 18,
-    marginBottom: 25,
+    overflow: "hidden",
+    marginTop: 27,
+    marginBottom: 22,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.045,
+    shadowRadius: 15,
+    elevation: 2,
   },
 
-  orderTopRow: {
+  accordionHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    padding: 16,
   },
 
-  orderEyebrow: {
-    color: "#C7C7C7",
-    fontSize: 8,
+  accordionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+
+  accordionTitle: {
+    color: "#111111",
+    fontSize: 15,
     fontWeight: "800",
-    letterSpacing: 1.8,
   },
 
-  orderTitle: {
-    color: "#FFFFFF",
-    fontSize: 17,
+  accordionSub: {
+    color: "#777777",
+    fontSize: 10,
+    marginTop: 3,
+  },
+
+  accordionRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+
+  accordionTotal: {
+    color: "#111111",
+    fontSize: 16,
     fontWeight: "800",
-    marginTop: 5,
   },
 
-  itemCountPill: {
-    backgroundColor: "#A94720",
-    borderRadius: 20,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+  accordionBody: {
+    paddingHorizontal: 16,
+    paddingBottom: 18,
+    borderTopWidth: 1,
+    borderTopColor: "#EEEEEE",
   },
 
-  itemCountText: {
-    color: "#FFFFFF",
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.8,
+  itemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0F0F0",
   },
 
-  orderDivider: {
+  itemRowLast: {
+    borderBottomWidth: 0,
+  },
+
+  itemImage: {
+    width: 54,
+    height: 66,
+    borderRadius: 8,
+    backgroundColor: "#F1F1F1",
+  },
+
+  itemImageEmpty: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  itemInfo: {
+    flex: 1,
+  },
+
+  itemName: {
+    color: "#111111",
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 17,
+  },
+
+  itemMeta: {
+    color: "#777777",
+    fontSize: 10,
+    marginTop: 3,
+  },
+
+  itemQty: {
+    color: "#A94720",
+    fontSize: 10,
+    fontWeight: "700",
+    marginTop: 3,
+  },
+
+  itemPrice: {
+    color: "#111111",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  summaryDivider: {
     height: 1,
-    backgroundColor: "#383838",
-    marginVertical: 15,
+    backgroundColor: "#EEEEEE",
+    marginVertical: 12,
   },
 
   priceRow: {
@@ -832,32 +1009,25 @@ const styles = StyleSheet.create({
   },
 
   priceLabel: {
-    color: "#C2C2C2",
+    color: "#666666",
     fontSize: 11,
   },
 
   priceValue: {
-    color: "#F5F5F5",
+    color: "#111111",
     fontSize: 11,
     fontWeight: "600",
   },
 
   discountLabel: {
-    color: "#D58B6D",
+    color: "#A94720",
     fontSize: 11,
   },
 
   discountValue: {
-    color: "#D58B6D",
+    color: "#A94720",
     fontSize: 11,
     fontWeight: "700",
-  },
-
-  totalDivider: {
-    height: 1,
-    backgroundColor: "#383838",
-    marginTop: 5,
-    marginBottom: 13,
   },
 
   totalRow: {
@@ -867,96 +1037,25 @@ const styles = StyleSheet.create({
   },
 
   totalLabel: {
-    color: "#FFFFFF",
+    color: "#111111",
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: 1.2,
   },
 
   totalHint: {
-    color: "#999999",
+    color: "#888888",
     fontSize: 8,
     marginTop: 4,
   },
 
   totalValue: {
-    color: "#FFFFFF",
+    color: "#111111",
     fontSize: 21,
     fontWeight: "900",
-  },
-
-  // BRAND
-
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 22,
-  },
-
-  brand: {
-    fontSize: 21,
-    fontWeight: "900",
-    color: "#080808",
-    letterSpacing: 3,
-  },
-
-  brandCaption: {
-    fontSize: 7,
-    color: "#777777",
-    letterSpacing: 2,
-    marginTop: 3,
-    fontWeight: "600",
-  },
-
-  brandMark: {
-    height: 37,
-    width: 37,
-    borderRadius: 20,
-    backgroundColor: "#080808",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  brandMarkText: {
-    fontSize: 19,
-    fontWeight: "300",
-    color: "#FFFFFF",
-    fontStyle: "italic",
-  },
-
-  // WELCOME
-
-  welcomeSection: {
-    marginBottom: 23,
-  },
-
-  eyebrow: {
-    fontSize: 9,
-    letterSpacing: 2,
-    fontWeight: "800",
-    color: "#A94720",
-    marginBottom: 9,
-  },
-
-  heading: {
-    fontSize: 38,
-    lineHeight: 42,
-    fontWeight: "800",
-    color: "#090909",
-    letterSpacing: -1.8,
-  },
-
-  subtitle: {
-    fontSize: 12,
-    lineHeight: 19,
-    color: "#777777",
-    marginTop: 9,
-    maxWidth: 290,
   },
 
   // LOGIN CARD
-
   authCard: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
@@ -964,10 +1063,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 19,
     shadowColor: "#000000",
-    shadowOffset: {
-      width: 0,
-      height: 7,
-    },
+    shadowOffset: { width: 0, height: 7 },
     shadowOpacity: 0.045,
     shadowRadius: 15,
     elevation: 2,
@@ -980,10 +1076,10 @@ const styles = StyleSheet.create({
   },
 
   cardSubtitle: {
-    fontSize: 10,
+    fontSize: 11,
     color: "#888888",
     marginTop: 5,
-    marginBottom: 21,
+    marginBottom: 20,
   },
 
   tabs: {
@@ -991,7 +1087,7 @@ const styles = StyleSheet.create({
     padding: 4,
     backgroundColor: "#F1F1F1",
     borderRadius: 30,
-    marginBottom: 23,
+    marginBottom: 22,
   },
 
   tab: {
@@ -1007,7 +1103,7 @@ const styles = StyleSheet.create({
   },
 
   tabText: {
-    fontSize: 10,
+    fontSize: 11,
     color: "#777777",
     fontWeight: "700",
   },
@@ -1016,25 +1112,12 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
 
-  emailHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-
   sectionLabel: {
     fontSize: 9,
     letterSpacing: 1.2,
     fontWeight: "800",
     color: "#333333",
-  },
-
-  priority: {
-    fontSize: 8,
-    color: "#A94720",
-    fontWeight: "800",
-    letterSpacing: 0.7,
+    marginBottom: 10,
   },
 
   inputContainer: {
@@ -1046,12 +1129,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 15,
     backgroundColor: "#FAFAFA",
-  },
-
-  inputIcon: {
-    fontSize: 17,
-    color: "#444444",
-    marginRight: 11,
+    gap: 11,
   },
 
   textInput: {
@@ -1100,23 +1178,11 @@ const styles = StyleSheet.create({
   },
 
   // OTP
-
   otpSection: {
     borderTopWidth: 1,
     borderColor: "#EEEEEE",
     marginTop: 23,
     paddingTop: 20,
-  },
-
-  otpHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 15,
-  },
-
-  otpCopy: {
-    flex: 1,
   },
 
   otpTitle: {
@@ -1129,11 +1195,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: "#888888",
     marginTop: 5,
-  },
-
-  otpIcon: {
-    fontSize: 24,
-    color: "#A94720",
+    marginBottom: 15,
   },
 
   otpInput: {
@@ -1149,64 +1211,15 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  // GUEST ACCESS
-
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 25,
+  resendButton: {
+    alignSelf: "center",
+    marginTop: 16,
   },
 
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#EAEAEA",
-  },
-
-  dividerText: {
-    fontSize: 7,
-    letterSpacing: 1,
-    color: "#999999",
-    marginHorizontal: 10,
-    fontWeight: "700",
-  },
-
-  guestButton: {
-    height: 53,
-    borderWidth: 1,
-    borderColor: "#DDDDDD",
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  guestText: {
+  resendText: {
+    color: "#A94720",
     fontSize: 11,
     fontWeight: "700",
-    color: "#111111",
-    letterSpacing: 0.5,
-  },
-
-  guestArrow: {
-    fontSize: 17,
-    color: "#A94720",
-    marginLeft: 10,
-  },
-
-  // FOOTER
-
-  footer: {
-    alignItems: "center",
-    marginTop: 35,
-  },
-
-  footerBrand: {
-    fontSize: 14,
-    fontWeight: "900",
-    letterSpacing: 3,
-    color: "#111111",
-    marginBottom: 10,
   },
 
   terms: {
@@ -1215,6 +1228,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
     lineHeight: 16,
     paddingHorizontal: 12,
+    marginTop: 28,
   },
 
   underline: {
@@ -1222,12 +1236,4 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textDecorationLine: "underline",
   },
-
-  copyright: {
-    fontSize: 7,
-    color: "#BBBBBB",
-    letterSpacing: 1.5,
-    marginTop: 15,
-  },
-
 });

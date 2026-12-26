@@ -1,36 +1,36 @@
-import { http } from "./http";
+import { http,axiosInstance } from "./http";
 
 export async function requestEmailOtp(email) {
   // Change this path if your Spring Boot controller exposes a different endpoint.
-  const response = await http.post("/auth/login", { email });
+  const response = await axiosInstance.post("/auth/login", { email });
   return response.data;
 }
 
 export async function checkExsistingUser(email) {
   // Change this path if your Spring Boot controller exposes a different endpoint.
-  const { data } = await http.post("/auth/check-existing-user", { email });
+  const { data } = await axiosInstance.post("/auth/check-existing-user", { email });
   return data;
 }
 
 export async function verifyEmailOtp(email, otp) {
   // Change this path and request property names to match your backend DTO.
-  const { data } = await http.post("/auth/login/verify-otp", { email, otp });
+  const { data } = await axiosInstance.post("/auth/login/verify-otp", { email, otp });
   return data;
 }
 
 export async function logoutUser(refreshToken) {
   // Change this path and request property names to match your backend DTO.
-  const { data } = await http.post("/auth/logout", { refreshToken });
+  const { data } = await axiosInstance.post("/auth/logout", { refreshToken });
   return data;
 }
 
 export async function addAddress(data) {
-  const response = await http.post("/auth/register/send-otp", data);
+  const response = await axiosInstance.post("/auth/register/send-otp", data);
   return response.data;
 }
 
 export async function createRegisteredCustomer(data) {
-  const response = await http.post(
+  const response = await axiosInstance.post(
     "/auth/register/verify-otp-create-customer",
      data 
   );

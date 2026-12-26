@@ -18,9 +18,11 @@ import AppLoader from "../skeletionLoader/AppLoader";
 import { useNavigation } from "@react-navigation/native";
 import * as actions from "../redux/actions"
 import { useDispatch, useSelector } from "react-redux";
-import { logout } from "../redux/slices/authSlice";
+import { AuthProvider } from "../context/AuthContext";
 import { globalLoaderClose,globalLoaderOpen } from "../redux/slices/globalSlice";
 import { showGlobalConfirm } from "../redux/notificationController";
+import * as SecureStore from "expo-secure-store";
+import {getOrCreateGuestId } from "../redux/services/guestSessionService"
 // import { logoutUser } from "../redux/actions/authAction";
 // import SavedAddresses from "../components/SavedAddresses";
 
@@ -242,8 +244,14 @@ const handleSignOut = async () => {
     dispatch(globalLoaderOpen({ message: "Signing out..." }));
 
     await dispatch(actions.userLogout(session.refreshToken));
-    await logout();
 
+    // Clear guest ID from the previous guest session, if present.
+    await SecureStore.deleteItemAsync("guest-id");
+     // Generate a NEW guest ID for the next guest session.
+    // await AuthProvider.logout();
+    //  navigation.navigate("Bag", {
+    //     screen: "CheckoutOrderSummaryScreen",
+    //   });
   } catch (error) {
     console.log(error);
   } finally {
@@ -331,10 +339,10 @@ const handleDeleteAddress = async (id) => {
         </View>
 
         <View style={styles.profileInfo}>
-          <Text style={styles.profileName}>{`${session?.user.first_name} ${session?.user.last_name}`}</Text>
-          <Text style={styles.profileEmail}>{session.user.email}</Text>
+          <Text style={styles.profileName}>{`${session?.user?.first_name} ${session?.user?.last_name}`}</Text>
+          <Text style={styles.profileEmail}>{session?.user?.email}</Text>
           <Text style={styles.memberSince}>
-            Phone Number {session?.user.memberSince}
+            Phone Number {session?.user?.memberSince}
           </Text>
         </View>
 

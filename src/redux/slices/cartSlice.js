@@ -7,7 +7,7 @@ const initialState = {
 
   token: null,
   refreshToken: null,
-
+  addedCartStatus:false,
   user: null,
   loggedInUser: null,
   variantDetails:[],
@@ -45,6 +45,9 @@ const cartSlice = createSlice({
      setCartItemsCount: (state, action) => {
       state.cartItemsCount = action.payload;
     },
+    storeAddedCartStatus: (state, action) => {
+      state.addedCartStatus = action.payload;
+    },
     // storeProductVariantSubcat: (state, action) =>{
     //    state.productVariantBySubCat = action.payload?.variants
     // },
@@ -61,7 +64,7 @@ const cartSlice = createSlice({
 });
 
 export const {
- storeAllCartItems,setCartItemsCount
+ storeAllCartItems,setCartItemsCount,storeAddedCartStatus
 } = cartSlice.actions;
 
 export default cartSlice.reducer;
