@@ -205,6 +205,52 @@ export const mergeGuestCartService = async (accessToken,addressId) => {
   return res.data;
 };
 
+export const createOrderService = async (payload) => {
+  const session = await getAuthSession();
+  if (!session?.accessToken) {
+    throw new Error("Access token not found. Please login again.");
+  }
+  const response = await axiosInstance.post(
+    `/customer/checkout/create-order`, payload,
+     {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    })
+
+  return response.data;
+};
+
+export const createRazorpayOrder = async (orderId) => {
+   const session = await getAuthSession();
+  const response = await axiosInstance.post("customer/payments/razorpay/create-order", {
+   order_id: orderId,
+  },{
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    },
+);
+
+  return response.data;
+};
+
+export const verifyRazorpayPayment = async (payload) => {
+   const session = await getAuthSession();
+  const response = await axiosInstance.post("customer/payments/razorpay/verify", payload,
+    {
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  return response.data;
+};
+
 export const addtoCartFromVariantGuestService = async (variant_id) => {
 const session = await getAuthSession();
 

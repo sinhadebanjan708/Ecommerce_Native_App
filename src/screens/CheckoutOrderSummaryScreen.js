@@ -1,6 +1,6 @@
 import React, { useMemo, useState,useCallback } from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import {
   View,
   Text,
@@ -14,6 +14,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { BackHandler, /* keep your other imports */ } from "react-native";
+import AddressSelectModal, { getAddressId } from "../screens/AddressSelectModal";
+import {getImageUrl} from "../utils/storage"
+import * as actions from "../redux/actions"
 /**
  * CheckoutReviewScreen
  *
@@ -60,14 +63,18 @@ function Radio({ selected }) {
 }
 
 function PayTile({ id, icon }) {
-  if (id === "apple") {
+  if (id === "razorPay") {
     return (
-      <View style={[styles.payTile, styles.payTileApple]}>
-        <Ionicons name="logo-apple" size={13} color="#FFFFFF" />
-        <Text style={styles.applePayText}>Pay</Text>
+      <View style={[styles.payTile, styles.payTileRazor]}>
+        <Image
+          source={require("../../assets/razorpay-icon.jpg")}
+          style={styles.razorLogo}
+          resizeMode="contain"
+        />
       </View>
     );
   }
+
   return (
     <View style={styles.payTile}>
       <Ionicons name={icon} size={17} color="#2A2E31" />
@@ -76,10 +83,10 @@ function PayTile({ id, icon }) {
 }
 
 const PAYMENT_OPTIONS = [
-  { id: "apple", title: "Apple Pay", subtitle: "Default Wallet Card", icon: "logo-apple", active: true },
-  { id: "mastercard", title: "Mastercard ···· 4242", subtitle: "Expires 09/27", icon: "card" },
-  { id: "google", title: "Google Pay / UPI", subtitle: "Instant one-tap verification", icon: "wallet" },
-  { id: "cash", title: "Cash on Delivery", subtitle: "Pay in cash or tap at door", icon: "cash" },
+  { id: "razorPay", title: "Razor Pay", subtitle: "UPI/ DEBIT or CREDIT CARD/NET BANKING", icon: "logo-apple", active: true },
+  // { id: "mastercard", title: "Mastercard ···· 4242", subtitle: "Expires 09/27", icon: "card" },
+  // { id: "google", title: "Google Pay / UPI", subtitle: "Instant one-tap verification", icon: "wallet" },
+  // { id: "cash", title: "Cash on Delivery", subtitle: "Pay in cash or tap at door", icon: "cash" },
 ];
 
 const STEPS = [
@@ -128,14 +135,28 @@ export default function CheckoutOrderSummaryScreen({
   subtotal,
   tax,
 }) {
+  const dispatch= useDispatch();
+  const allCartItemsList = useSelector((state)=>state.cart.allCartItemsList)
+   const {totalAmountWithTax,totalAmount
+   } = useSelector((state)=>state.cart)
+  const userAddress = useSelector((state)=>state.auth.address)
+  const user = useSelector((state)=>state.auth.user)
   const navigation = useNavigation();
   const isAuthenticated = useSelector(
     (state) => state.auth.isAuthenticated
   );
+  const [addressModalVisible, setAddressModalVisible] = useState(false);
+const [pickedAddress, setPickedAddress] = useState(null);
   const [deliveryMethod, setDeliveryMethod] = useState("standard");
-  const [paymentMethod, setPaymentMethod] = useState("apple");
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [itemsExpanded, setItemsExpanded] = useState(true);
+  console.log('address__',userAddress,user,totalAmountWithTax)
 
+  const currentAddress =
+  pickedAddress ??
+  (Array.isArray(userAddress)
+    ? userAddress.find((a) => a.is_default) ?? userAddress[0]
+    : userAddress);
  useFocusEffect(
     useCallback(() => {
       const handleAndroidBack = () => {
@@ -169,12 +190,16 @@ export default function CheckoutOrderSummaryScreen({
         : items.reduce((sum, item) => sum + item.price * item.quantity, 0),
     [items, subtotal]
   );
-  const calculatedTax =
-    typeof tax === "number" ? tax : Number((calculatedSubtotal * 0.08).toFixed(2));
-  const deliveryFee = deliveryMethod === "express" ? 12 : 0;
-  const total = calculatedSubtotal + calculatedTax + deliveryFee;
+  const calculatedTax = 8.50
+  // const calculatedTax =
+  //   typeof tax === "number" ? tax : Number((totalAmount * 0.08).toFixed(2));
+  const deliveryFee = 50;
+  const total = totalAmount + calculatedTax + deliveryFee;
+
+  console.log('all cart items__',allCartItemsList,currentAddress)
 
   return (
+    <>
     <SafeAreaView style={styles.safeArea}  edges={["top", "left", "right"]}>
       <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
 
@@ -195,7 +220,7 @@ export default function CheckoutOrderSummaryScreen({
                   <View style={styles.circleHalo}>
                     <View style={styles.circleCurrent}>
                       <Text style={styles.circleNumber}>{step.value}</Text>
-                    </View>
+                    </View> 
                   </View>
                 )}
               </View>
@@ -214,22 +239,37 @@ export default function CheckoutOrderSummaryScreen({
         <View style={styles.addressCard}>
           <View style={styles.rowBetween}>
             <View style={styles.rowCenter}>
-              <Text style={styles.pillAccent}>{address.type}</Text>
+            <Text style={styles.pillAccent}>
+                {currentAddress?.delivery_location_type ?? currentAddress?.type ?? "HOME"}
+              </Text>
               <Text style={styles.cardTitle}>Delivery Address</Text>
             </View>
-            <Pressable onPress={onChangeAddress} hitSlop={8}>
+            <Pressable onPress={() => setAddressModalVisible(true)} hitSlop={8}>
               <Text style={styles.link}>Change</Text>
             </Pressable>
           </View>
 
-          <Text style={styles.addressName}>{address.name}</Text>
-          <Text style={styles.addressLine}>{address.line1}</Text>
-          <Text style={styles.addressLine}>{address.line2}</Text>
+          <Text style={styles.addressName}>
+            {currentAddress?.full_name ?? `${user?.first_name} ${user?.last_name}`}
+          </Text>
+          <Text style={styles.addressLine}>{currentAddress?.address_line1}</Text>
+          <Text style={styles.addressLine}>{currentAddress?.city}</Text>
           <View style={styles.phoneRow}>
             <Ionicons name="call-outline" size={15} color={C.muted} />
-            <Text style={styles.addressLine}>{address.phone}</Text>
+            <Text style={styles.addressLine}>{user?.phone}</Text>
           </View>
         </View>
+
+        {/* <Pressable
+          style={[styles.option, { justifyContent: "space-between" }]}
+          onPress={() => setAddressModalVisible(true)}
+        >
+          <View style={styles.rowCenter}>
+            <Ionicons name="location-outline" size={20} color={C.accent} />
+            <Text style={styles.optionTitle}>Select another address</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={C.muted} />
+        </Pressable> */}
 
         {/* ───────────── Delivery method ───────────── */}
         <Text style={[styles.eyebrow, { marginTop: 22 }]}>DELIVERY METHOD</Text>
@@ -243,10 +283,10 @@ export default function CheckoutOrderSummaryScreen({
             <Text style={styles.optionTitle}>Standard Delivery</Text>
             <Text style={styles.optionSub}>Arrives Mon, May 19 · Tracked</Text>
           </View>
-          <Text style={styles.pillNeutral}>FREE</Text>
+          <Text style={styles.pillNeutral}>+ ₹50</Text>
         </Pressable>
 
-        <Pressable
+        {/* <Pressable
           onPress={() => setDeliveryMethod("express")}
           style={[styles.option, deliveryMethod === "express" && styles.optionSelected]}
         >
@@ -259,13 +299,12 @@ export default function CheckoutOrderSummaryScreen({
             <Text style={styles.optionSub}>Guaranteed Tomorrow by 2 PM</Text>
           </View>
           <Text style={styles.extraPrice}>+$12.00</Text>
-        </Pressable>
+        </Pressable> */}
 
         {/* ───────────── Payment ───────────── */}
         <View style={[styles.rowBetween, { marginTop: 22 }]}>
           <Text style={styles.eyebrow}>PAYMENT CHOICE</Text>
           <Pressable onPress={onAddPaymentMethod} hitSlop={8}>
-            <Text style={styles.link}>+ Add New</Text>
           </Pressable>
         </View>
 
@@ -292,23 +331,23 @@ export default function CheckoutOrderSummaryScreen({
         <View style={styles.orderCard}>
           <Pressable style={styles.orderHeader} onPress={() => setItemsExpanded((v) => !v)}>
             <View style={styles.rowCenter}>
-              <Text style={styles.cardTitle}>Order Items ({items.length})</Text>
-              <Text style={styles.pillNeutral}>ATELIER ARCHIVE</Text>
+              <Text style={styles.cardTitle}>Order Items ({allCartItemsList?.length})</Text>
+              {/* <Text style={styles.pillNeutral}>ATELIER ARCHIVE</Text> */}
             </View>
             <Ionicons name={itemsExpanded ? "chevron-up" : "chevron-down"} size={20} color={C.ink} />
           </Pressable>
 
           {itemsExpanded
-            ? items.map((item) => (
+            ? allCartItemsList && allCartItemsList.length > 0 && allCartItemsList.map((item) => (
                 <View key={item.id} style={styles.product}>
-                  <Image source={item.image} style={styles.productImage} />
+                  <Image source={{  uri: getImageUrl(item?.images[0]?.image_url)}} style={styles.productImage} />
                   <View style={styles.productBody}>
-                    <Text style={styles.productBrand}>{item.brand}</Text>
+                    <Text style={styles.productBrand}>{item.product.name}</Text>
                     <Text style={styles.productName} numberOfLines={2}>
-                      {item.name}
+                      {item.variant.sku}
                     </Text>
-                    <Text style={styles.productMeta}>{item.details}</Text>
-                    <Text style={styles.productPrice}>{money(item.price)}</Text>
+                    <Text style={styles.productMeta}>{`size : ${item.size} color : ${item.variant.color}`}</Text>
+                    <Text style={styles.productPrice}>{money(item.item_total)}</Text>
                   </View>
                   <Text style={styles.qty}>Qty {item.quantity}</Text>
                 </View>
@@ -322,7 +361,7 @@ export default function CheckoutOrderSummaryScreen({
 
           <View style={styles.priceRow}>
             <Text style={styles.priceLabel}>Items Subtotal</Text>
-            <Text style={styles.priceValue}>{money(calculatedSubtotal)}</Text>
+            <Text style={styles.priceValue}>{money(totalAmount)}</Text>
           </View>
           <View style={styles.priceRow}>
             <Text style={styles.priceLabel}>Delivery Fee</Text>
@@ -362,14 +401,53 @@ export default function CheckoutOrderSummaryScreen({
       {/* ───────────── Footer CTA ───────────── */}
       <View style={styles.footer}>
         <Pressable
-          style={({ pressed }) => [styles.cta, pressed && { opacity: 0.88 }]}
-          onPress={() => onPlaceOrder?.({ deliveryMethod, paymentMethod, total })}
+          style={({ pressed }) => [
+      styles.cta,
+      paymentMethod !== "razorPay" && styles.ctaDisabled,
+      pressed && paymentMethod === "razorPay" && styles.ctaPressed,
+    ]}
+    disabled={paymentMethod !== "razorPay"}
+          onPress={async() => {
+            console.log('order summary__total',deliveryMethod, paymentMethod, total)
+            const objArr = allCartItemsList?.map((item) => ({
+            cart_item_id: item.id,
+            quantity: item.quantity,
+          }));
+
+          const payload = {
+            items: objArr ?? [],
+            payment_method: paymentMethod?.toUpperCase(),
+          };
+           const response =await dispatch(actions.createOrder(payload))
+           console.log('pyar ka bukhar__',response)
+
+
+            if (response.success) {
+              console.log("Created order:", response.order);
+              navigation.navigate("RazorpayCheckoutScreen", {
+                          orderData: response.order,
+                        });
+              // Navigate to payment screen
+            } else {
+              console.log("Order error:", response.message);
+            }
+           
+            // onPlaceOrder?.({ deliveryMethod, paymentMethod, total })
+          
+          }}
         >
           <Ionicons name="lock-closed-outline" size={18} color="#FFFFFF" />
           <Text style={styles.ctaText}>Place Order · {money(total)}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
+    <AddressSelectModal
+  visible={addressModalVisible}
+  selectedId={getAddressId(currentAddress)}
+  onClose={() => setAddressModalVisible(false)}
+  onSelect={setPickedAddress}
+/>
+</>
   );
 }
 
@@ -390,7 +468,12 @@ const softShadow = Platform.select({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: C.bg },
-
+  payTileRazor: {
+  backgroundColor: "#FFFFFF",
+  borderWidth: 1,
+  borderColor: "#E3E3E6",
+},
+razorLogo: { width: 34, height: 20 },
   // header
   header: {
     height: 64,
@@ -646,4 +729,13 @@ const styles = StyleSheet.create({
     color: C.muted,
     marginTop: 9,
   },
+
+  ctaDisabled: {
+  backgroundColor: "#BDBDBD",
+  opacity: 0.7,
+},
+
+ctaPressed: {
+  opacity: 0.88,
+},
 });

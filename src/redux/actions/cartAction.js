@@ -7,7 +7,8 @@ deleteWishlistItemService,
 updateQuantitySizeService,
 deleteCartlistItemService,
 addtoCartFromVariantGuestService,
-mergeGuestCartService
+mergeGuestCartService,
+createOrderService
 } from "../services/cartService";
 import {
   saveAuthSession,
@@ -219,7 +220,39 @@ export const addtoCartFromVariant = (variantId) => async (dispatch, getState) =>
 };
 
          // must print "function"
+export const createOrder = (payload) => async (dispatch) => {
+  dispatch(globalLoaderOpen());
 
+  try {
+    const response = await createOrderService(payload);
+
+    console.log("Order response:", response);
+
+    return {
+      success: true,
+      order: response?.order || response?.data?.order || null,
+      message: response?.message || "Order created successfully",
+    };
+
+  } catch (err) {
+    console.warn(
+      "Order creation failed:",
+      err?.response?.data?.message || err?.message
+    );
+
+    return {
+      success: false,
+      order: null,
+      message:
+        err?.response?.data?.message ||
+        err?.message ||
+        "Unable to create order",
+    };
+
+  } finally {
+    dispatch(globalLoaderClose());
+  }
+};
 export const mergeCartGuestUser = (session,address_id) => async (dispatch) => {
   dispatch(globalLoaderOpen());
   try {

@@ -18,6 +18,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useDispatch, useSelector } from "react-redux";
 import * as actions from "../redux/actions"
 import CartSkeleton from "../skeletionLoader/CartSkeleton";
+import { storeTotalAmount,storeSubTotalAmount } from "../redux/slices/cartSlice";
 // --------------------------------------------------
 // DEMO DATA
 // Replace these arrays with your Redux cart/wishlist
@@ -85,7 +86,7 @@ export default function CartScreen({ navigation }) {
   const [promoDiscount, setPromoDiscount] = useState(26.60);
 
   const [notificationCount] = useState(1);
-
+ let tax = 8.50;
  const getImageUrl = (path) => {
   if (typeof path !== "string" || !path.trim()) {
     return null;
@@ -120,11 +121,17 @@ React.useEffect(()=>{
         setCartItems([])
     }
   },[allCartItemsList])
+
+  React.useEffect(() => {
+  dispatch(storeTotalAmount(Number(totalAmount) + tax));
+}, [totalAmount, dispatch]);
+
+
   console.log('cart items list__',wishlistItemsReducer,wishlistItems)
   // --------------------------------------------------
   // CALCULATIONS
   // --------------------------------------------------
-
+  console.log('total amount___',totalAmount)
   const subtotal = useMemo(() => {
     return cartItems.reduce(
       (total, item) =>
@@ -132,6 +139,10 @@ React.useEffect(()=>{
       0
     );
   }, [cartItems]);
+
+React.useEffect(() => {
+  dispatch(storeSubTotalAmount(subtotal));
+}, [subtotal, dispatch]);
 
   const totalItems = useMemo(() => {
     return cartItems.reduce(
@@ -142,7 +153,7 @@ React.useEffect(()=>{
 
   const discount = Math.min(promoDiscount, totalAmount);
 
-  let tax = 8.50;
+ 
 
   let shipping = totalAmount >= 145 ? 0 : 12;
 
@@ -152,7 +163,7 @@ React.useEffect(()=>{
 
   const shippingProgress = Math.min(totalAmount / 145, 1);
 
-  const addTaxPaymentTotalAmount = (amountTotal)=>{
+  const addTaxPaymentTotalAmount = async(amountTotal)=>{
     if(amountTotal == 0 || amountTotal == 0.0){
         return money(Number(amountTotal))
     }else if(amountTotal > 0){

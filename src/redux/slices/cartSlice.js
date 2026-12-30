@@ -25,6 +25,8 @@ const initialState = {
   loading: true,
   error: null,
   cartItemsCount: 0,
+  totalAmountWithTax:0,
+  subTotal:0,
   availableUser: null,
   emailId: null,
 };
@@ -41,6 +43,13 @@ const cartSlice = createSlice({
       state.totalQuantity = action.payload.total_quantity;
       state.totalItems = action.payload.total_items;
       state.loading = false;    
+    },
+    storeTotalAmount: (state, action) => {
+      state.totalAmountWithTax = action.payload;
+    },
+    // storeSubTotalAmount
+    storeSubTotalAmount: (state, action) => {
+      state.subTotal = action.payload;
     },
      setCartItemsCount: (state, action) => {
       state.cartItemsCount = action.payload;
@@ -64,7 +73,7 @@ const cartSlice = createSlice({
 });
 
 export const {
- storeAllCartItems,setCartItemsCount,storeAddedCartStatus
+ storeAllCartItems,setCartItemsCount,storeAddedCartStatus,storeTotalAmount,storeSubTotalAmount
 } = cartSlice.actions;
 
 export default cartSlice.reducer;

@@ -40,3 +40,16 @@ export const toId = (value) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
+
+ export const getImageUrl = (path) => {
+  const IMAGE_BASE_URL = "https://placard-riverbank-paternity.ngrok-free.dev/api/ecommerce";
+  if (typeof path !== "string" || !path.trim()) {
+    return null;
+  }
+
+  if (path.startsWith("http")) {
+    return path;
+  }
+
+  return `${IMAGE_BASE_URL}/${path.replace(/^\/+/, "")}`;
+};

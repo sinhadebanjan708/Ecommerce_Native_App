@@ -30,6 +30,8 @@ import CheckoutLoginScreen from "../screens/CheckoutLoginScreen";
 import NewUserSaveAddressScreen from "../screens/NewUserSaveAddressScreen";
 import { useSelector } from "react-redux";
 import GlobalHeader from "../utils/GlobalHeader";
+import RazorpayCheckoutScreen from "../screens/RazorpayCheckoutScreen";
+import OrderSuccessScreen from "../screens/OrderSuccessScreen";
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
@@ -209,6 +211,21 @@ function BagStack() {
         name="CheckoutOrderSummaryScreen"
         component={CheckoutOrderSummaryScreen}
         options={{ animation: "slide_from_right" }}
+      />
+      <Stack.Screen
+        name="RazorpayCheckoutScreen"
+        component={RazorpayCheckoutScreen}
+        options={{
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="OrderSuccessScreen"
+        component={OrderSuccessScreen}
+        options={{
+          headerShown: false,
+          gestureEnabled: false,
+        }}
       />
       <Stack.Screen
         name="CheckoutLoginScreen"

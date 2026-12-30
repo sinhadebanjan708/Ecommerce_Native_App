@@ -659,7 +659,7 @@ export default function NewUserSaveAddressScreen({
     <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
 
-      {showHeader ? (
+      {/* {showHeader ? (
         <View style={styles.header}>
           <Pressable onPress={handleBack} hitSlop={10} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={26} color={C.ink} />
@@ -674,7 +674,7 @@ export default function NewUserSaveAddressScreen({
             <Image source={avatar} style={styles.avatar} />
           </View>
         </View>
-      ) : null}
+      ) : null} */}
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
